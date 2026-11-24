@@ -1,0 +1,66 @@
+@startuml
+title 酒店预订系统组件图
+left to right direction
+skinparam componentStyle rectangle
+skinparam defaultFontName Microsoft YaHei
+
+actor 顾客
+actor 工作人员
+actor 平台管理员
+
+rectangle "酒店预订系统" {
+  component "公开查询界面" as SearchUI
+  component "顾客订单界面" as GuestUI
+  component "酒店工作台" as StaffUI
+  component "平台管理台" as AdminUI
+  component "房型查询服务" as Query
+  component "订单应用服务" as Booking
+  component "酒店运营服务" as HotelOps
+  component "账号酒店管理服务" as AdminOps
+  component "酒店统计服务" as Stats
+  component "日志查询服务" as AuditQuery
+  component "事务与并发控制" as Tx
+  database "业务数据库" as DB
+  component "身份认证与权限校验" as Auth
+  component "操作日志服务" as Audit
+}
+
+顾客 --> SearchUI : 浏览与筛选，无需登录
+顾客 --> GuestUI : 下单、查询、修改、取消
+工作人员 --> StaffUI : 本酒店业务
+平台管理员 --> AdminUI : 账号、角色与酒店管理
+SearchUI --> Query
+Query --> DB : 酒店、房型、公开房态与价格
+GuestUI --> Booking
+StaffUI --> HotelOps
+HotelOps --> Booking : 订单处理
+StaffUI --> Stats
+StaffUI --> AuditQuery
+AdminUI --> AdminOps
+AdminUI --> AuditQuery
+Booking ..> Auth
+HotelOps ..> Auth
+AdminOps ..> Auth
+Stats ..> Auth
+AuditQuery ..> Auth
+Booking --> Query : 可订校验
+Booking --> Tx
+HotelOps --> Tx
+AdminOps --> Tx
+Stats --> DB
+AuditQuery --> DB
+Tx --> DB : 订单/库存/价格/账号/酒店
+Booking --> Audit
+HotelOps --> Audit
+AdminOps --> Audit
+Audit --> DB : 追加日志
+
+note bottom of Auth
+  每个受限请求均校验身份、角色和数据归属；
+  工作人员限定本酒店，管理员不因此获得订单业务权限。
+end note
+note bottom of Tx
+  业务数据与对应日志同事务原子提交；
+  按固定顺序锁定日期库存，并校验订单版本。
+end note
+@enduml

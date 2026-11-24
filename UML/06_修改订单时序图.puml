@@ -1,0 +1,53 @@
+@startuml
+title 修改订单时序图
+autonumber
+skinparam defaultFontName Microsoft YaHei
+actor 顾客
+boundary "订单界面" as UI
+control "订单服务" as Booking
+control "房态服务" as Inventory
+database "业务数据库" as DB
+control "日志服务" as Audit
+
+顾客 -> UI : 提交订单编号、新房型/日期、版本号
+UI -> Booking : 修改订单请求
+Booking -> Booking : 校验登录及新日期、人数等输入
+Booking -> DB : 开启事务并锁定订单
+Booking -> DB : 锁内查询订单并校验顾客归属、版本号、状态
+Booking -> DB : 校验酒店当地日期早于原入住日
+alt 归属、版本、状态或时间校验失败
+  Booking -> DB : 回滚事务
+  Booking --> UI : 拒绝修改，提示刷新
+else 订单允许修改
+  Booking -> DB : 按酒店编号顺序锁定新旧酒店业务边界
+  Booking -> DB : 按房型编号、日期顺序锁定新旧区间房态
+  Booking -> Inventory : 锁内重查酒店停业、停售、人数与有效重复（排除本单）
+Booking -> Inventory : 以剩余量加本单原占用核验新集合容量
+  Inventory --> Booking : 返回最新状态及新价格
+  alt 不可订、重复有效预订或并发版本冲突
+    Booking -> DB : 回滚，保留原订单、原库存和原价格
+    Booking --> UI : 修改失败，请刷新后重试
+  else 校验通过
+    Booking -> Booking : 计算旧房态集合与新房态集合的差集
+    note right of Booking
+      仅释放 旧集合 - 新集合；
+      仅占用 新集合 - 旧集合；
+      交集保持占用不变。
+      房态集合键为(房型, 日期)，
+      跨房型的同一天不属于交集。
+    end note
+    Booking -> DB : 释放旧集合减新集合
+    Booking -> DB : 更新订单、待确认状态、逐晚快照、总价与版本
+    Booking -> DB : 占用新集合减旧集合
+    Booking -> Audit : 写入修改前后日志
+    Audit -> DB : 与订单、库存同事务保存
+    alt 任一保存步骤失败
+      Booking -> DB : 回滚整个事务
+      Booking --> UI : 修改失败，原订单和库存保持不变
+    else 全部保存成功
+      Booking -> DB : 提交事务
+      Booking --> UI : 返回更新订单与逐晚价格
+    end
+  end
+end
+@enduml

@@ -1,0 +1,126 @@
+@startuml
+title 酒店预订系统领域类图
+hide methods
+skinparam classAttributeIconSize 0
+skinparam nodesep 45
+skinparam ranksep 45
+skinparam defaultFontName Microsoft YaHei
+
+class 用户 {
+  用户编号: UUID
+  账号: String {unique}
+  密码摘要: String
+  角色: 角色
+  状态: 账号状态
+}
+class 酒店 {
+  酒店编号: UUID
+  名称: String
+  城市: String
+  时区: String
+  状态: 酒店状态
+}
+class 房型 {
+  房型编号: UUID
+  名称: String
+  最大入住人数: Integer
+  状态: 房型状态
+}
+class 每日房态 {
+  房态编号: UUID
+  日期: LocalDate
+  总房量: Integer
+  已占用量: Integer
+  每晚价格: Decimal
+  是否停售: Boolean
+  /剩余量: Integer
+  {unique 房型编号, 日期}
+}
+class 停业区间 {
+  停业编号: UUID
+  开始日期: LocalDate
+  结束日期: LocalDate
+  原因: String
+}
+class 订单 {
+  订单编号: String {unique}
+  入住日期: LocalDate
+  退房日期: LocalDate
+  房间数: Integer = 1
+  状态: 订单状态
+  总价快照: Decimal
+  版本号: Integer
+  幂等键: String
+  创建时间: DateTime
+}
+class 订单逐晚明细 {
+  日期: LocalDate
+  每晚价格快照: Decimal
+  {unique 订单编号, 日期}
+}
+class 操作日志 {
+  日志编号: UUID
+  时间: DateTime
+  操作类型: String
+  对象类型: String
+  对象编号: String
+  变更前后: String
+  原因: String
+}
+
+enum 角色 {
+  顾客
+  工作人员
+  平台管理员
+}
+enum 订单状态 {
+  待确认
+  已确认
+  已拒绝
+  已取消
+  已入住
+  已退房
+}
+enum 账号状态 {
+  启用
+  停用
+}
+enum 酒店状态 {
+  营业
+  停业
+}
+enum 房型状态 {
+  启用
+  停用
+}
+
+酒店 "1" *-- "0..*" 房型 : 拥有
+房型 "1" *-- "0..*" 每日房态 : 日期库存与价格
+酒店 "1" *-- "0..*" 停业区间 : 维护
+用户 "1" -- "0..*" 订单 : 顾客
+房型 "1" -- "0..*" 订单 : 预订房型
+订单 "1" *-- "1..*" 订单逐晚明细 : 日期与价格快照
+订单逐晚明细 "0..*" --> "1" 每日房态 : 对应房型日期
+用户 "1" -- "0..*" 操作日志 : 操作者
+酒店 "0..1" -- "0..*" 用户 : 员工所属酒店
+酒店 "0..1" -- "0..*" 操作日志 : 业务范围
+
+note right of 订单
+  唯一有效预订约束：同一顾客、同一房型、
+  同一入住/退房区间，状态为待确认、已确认
+  或已入住时不可重复。
+  幂等键识别同一次请求；不能替代上述业务唯一性。
+  版本号用于并发更新校验。
+  仅有效订单占用库存；历史库存/明细保留策略
+  未在本图中规定。
+end note
+note bottom of 每日房态
+  剩余量 = 总房量 - 已占用量。
+  待确认即占用；已确认/已入住不重复扣减。
+  房态唯一键为(房型, 日期)。
+end note
+note bottom of 操作日志
+  日志只追加，不修改或删除。
+  停业处理的原因必须记录。
+end note
+@enduml

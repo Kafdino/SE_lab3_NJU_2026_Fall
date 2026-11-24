@@ -1,0 +1,58 @@
+@startuml
+title 酒店预订系统业务用例图
+left to right direction
+skinparam packageStyle rectangle
+skinparam defaultFontName Microsoft YaHei
+
+actor 访客
+actor 顾客
+actor 工作人员
+actor 平台管理员
+
+rectangle "酒店预订系统" {
+  usecase "组合查询酒店与房型" as UC1
+  usecase "查看逐晚价格与总价" as UC2
+  usecase "创建一间房预订" as UC3
+  usecase "查询本人订单" as UC4
+  usecase "修改本人订单" as UC5
+  usecase "取消本人订单" as UC6
+  usecase "维护房型、库存、价格与停售" as UC7
+  usecase "确认或拒绝订单" as UC8
+  usecase "办理入住与退房" as UC9
+  usecase "查询本酒店统计与日志" as UC10
+  usecase "设置日期范围停业" as UC11
+  usecase "处理停业影响订单" as UC12
+  usecase "维护酒店资料" as UC15
+  usecase "管理账号、角色与酒店归属" as UC13
+  usecase "查询全平台操作日志" as UC14
+  usecase "联系顾客并记录处理原因" as Contact
+}
+
+访客 --> UC1
+访客 --> UC2
+顾客 --> UC1
+顾客 --> UC2
+顾客 --> UC3
+顾客 --> UC4
+顾客 --> UC5
+顾客 --> UC6
+工作人员 --> UC7
+工作人员 --> UC8
+工作人员 --> UC9
+工作人员 --> UC10
+工作人员 --> UC11
+工作人员 --> UC12
+平台管理员 --> UC13
+平台管理员 --> UC14
+平台管理员 --> UC15
+
+UC12 .> Contact : <<include>>
+
+legend bottom
+  受限操作校验身份、角色与数据归属；公开查询免登录。
+  员工只处理本酒店；管理员无一般订单业务权限。
+  停售/停业：联系顾客后取消待确认或已确认订单并还库存；
+  已入住订单协调安置、实际离店后退房；均记录原因。
+  订单、库存与日志一致保存；有业务历史的账号酒店不物理删除。
+endlegend
+@enduml

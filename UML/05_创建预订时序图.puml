@@ -1,0 +1,55 @@
+@startuml
+title 创建预订时序图
+autonumber
+skinparam defaultFontName Microsoft YaHei
+actor 顾客
+boundary "预订界面" as UI
+control "订单服务" as Booking
+control "房态服务" as Inventory
+database "业务数据库" as DB
+control "日志服务" as Audit
+
+顾客 -> UI : 提交房型、入住/退房日期、人数、幂等键
+UI -> Booking : 创建预订请求
+Booking -> Booking : 校验登录、请求格式、日期与人数
+Booking -> DB : 开启事务
+Booking -> DB : 获取(顾客,幂等键)事务锁；同次并发请求等待
+Booking -> DB : 按顾客+幂等键查询，并核对请求载荷
+alt 当前顾客已有同键、同载荷成功结果
+  DB --> Booking : 返回原订单
+  Booking -> DB : 结束只读事务
+  Booking --> UI : 返回原订单，不重复占用
+else 当前顾客同键但载荷不同
+  Booking -> DB : 回滚事务
+  Booking --> UI : 拒绝幂等键冲突
+else 新幂等请求
+  Booking -> DB : 锁定酒店业务边界（与停业设置互斥）
+  Booking -> DB : 按固定顺序锁定所需房型逐日房态
+  Booking -> Inventory : 锁内重查营业/日期停业、停售、人数与余量
+  Inventory --> Booking : 返回锁定后的最新状态及逐晚价格
+  Booking -> DB : 锁内检查有效预订唯一性
+  alt 不可订或存在有效重复订单
+    Booking -> DB : 回滚事务，不保存订单/占用/日志
+    Booking --> UI : 返回不可订或重复预订，提示重新查询
+  else 全程可订
+    Booking -> DB : 写入待确认订单和逐晚价格快照
+    Booking -> DB : 写入同事务幂等记录与有效预订唯一约束
+    Booking -> DB : 逐日占用一间房
+    Booking -> Audit : 写入订单创建日志
+    Audit -> DB : 与订单、库存在同一事务保存
+    alt 任一数据或日志保存失败
+      Booking -> DB : 回滚整个事务
+      Booking --> UI : 返回失败；无部分保存，允许安全重试
+    else 全部保存成功
+      Booking -> DB : 提交事务
+      Booking --> UI : 返回订单号、逐晚价与总价
+    end
+  end
+end
+
+note over DB,Inventory
+  酒店停业设置与预订共享同一酒店锁/一致性边界；
+  因而不能在校验后并发插入覆盖入住日期的停业区间。
+  库存逐日锁按房型编号、日期固定顺序获取。
+end note
+@enduml
