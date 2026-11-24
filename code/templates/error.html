@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}操作提示{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>操作未完成</h1>
+  <p>{{ message }}</p>
+  <a href="{{ url_for('public.search') }}">返回房型查询</a>
+  {% if status == 401 %} · <a href="{{ url_for('auth.login') }}">前往登录</a>{% endif %}
+  {% if g.user and g.user.role in ('guest', 'staff') %} · <a href="{{ url_for('orders.index') }}">刷新订单列表</a>{% endif %}
+</section>
+{% endblock %}

@@ -23,10 +23,20 @@ def initialize(path):
     try:
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(Path(__file__).with_name("schema.sql").read_text("utf-8"))
+        db.execute("BEGIN IMMEDIATE")
+        for table, column in (
+            ("hotels", "address"),
+            ("rooms", "description"),
+            ("users", "display_name"),
+        ):
+            fields = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            if column not in fields:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
         db.execute(
             "INSERT OR IGNORE INTO settings VALUES ('secret', ?)",
             (secrets.token_hex(32),),
         )
+        db.commit()
         return db.execute("SELECT value FROM settings WHERE name='secret'").fetchone()[0]
     finally:
         db.close()
@@ -63,6 +73,7 @@ def one(sql, params=()):
 
 def audit(actor, hotel, action, kind, key, before=None, after=None, reason=""):
     """Keep small, structured snapshots alongside the operation that caused them."""
+
     def encode(value):
         return json.dumps(value, ensure_ascii=False, sort_keys=True)
 

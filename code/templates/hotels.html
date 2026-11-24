@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, field, check, hidden %}
+{% block title %}酒店管理{% endblock %}
+{% block content %}
+<h1>酒店管理</h1>
+<div class="split">
+<div class="table-wrap"><table>
+  <thead><tr><th>酒店</th><th>城市</th><th>时区</th><th>营业状态</th></tr></thead>
+  <tbody>{% for h in items %}
+    <tr><td><a href="{{ url_for('manage.hotels', id=h.id) }}">{{ h.name }}</a></td>
+      <td>{{ h.city }}</td><td>{{ h.zone }}</td><td>{{ '营业' if h.active else '停业' }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<section class="panel"><h2>{{ '修改酒店' if selected else '新增酒店' }}</h2>
+  <form method="post" class="stack" data-disable-message="确认停业？新预订将被阻止，已有订单须另行处置。">
+    {{ csrf() }}
+    {% if selected %}{{ hidden('id', selected.id) }}{% endif %}
+    {{ field('酒店名称', 'name', selected.name, required=true) }}
+    {{ field('地址', 'address', selected.address) }}
+    {{ field('城市', 'city', selected.city, required=true) }}
+    {{ field('时区', 'zone', selected.zone if selected else 'Asia/Shanghai', required=true) }}
+    {{ check('营业', 'active', not selected or selected.active) }}
+    {{ field('变更原因', 'reason') }}<button>保存酒店</button>
+    {% if selected %}<a href="{{ url_for('manage.hotels') }}">切换到新增酒店</a>{% endif %}
+  </form>
+</section>
+</div>
+{% endblock %}

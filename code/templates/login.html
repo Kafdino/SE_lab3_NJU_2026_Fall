@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<section class="login panel">
+  <h1>账号登录</h1>
+  {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+  <form method="post" class="stack">
+    {{ csrf() }}
+    <label>账号<input name="username" value="{{ request.form.get('username', '') }}" required autocomplete="username" autofocus></label>
+    <label>密码<input type="password" name="password" required autocomplete="current-password"></label>
+    <button>登录</button>
+  </form>
+  <details><summary>本地演示账号</summary>
+    <p>顾客 guest / guest2，酒店员工 staff / staff2，平台管理员 admin。</p>
+    <p>初始密码 <code>HotelDemo123</code></p>
+  </details>
+</section>
+{% endblock %}

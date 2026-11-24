@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import dates, status %}
+{% block title %}经营统计{% endblock %}
+{% block content %}
+<h1>经营统计</h1>
+<form class="panel filters">
+  {{ dates(data.start, data.end, '入住日期从（含）', '至（含）') }}
+  <button>统计</button>
+</form>
+<div class="cards">
+  <article class="card"><h2>本酒店订单数</h2><strong>{{ count }}</strong><p>按入住日期统计全部六种状态</p></article>
+  <article class="card"><h2>预计房费</h2><strong>¥{{ revenue|money }}</strong><p>待确认、已确认及已入住订单的整单快照金额</p></article>
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>订单状态</th><th>订单数</th><th>整单金额合计</th></tr></thead>
+  <tbody>{% for r in result %}
+    <tr><td>{{ status(r.state) }}</td><td>{{ r.amount }}</td><td>¥{{ r.value|money }}</td></tr>
+  {% else %}<tr><td colspan="3">该范围内没有订单。</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

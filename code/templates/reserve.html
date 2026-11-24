@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, hidden, nightly %}
+{% block title %}确认预订{% endblock %}
+{% block content %}
+<h1>确认预订</h1>
+<section class="panel narrow">
+  <span class="meta">{{ room.city }} · {{ room.hotel }}</span>
+  <h2>{{ room.name }}</h2>
+  {% if room.address %}<p>{{ room.address }}</p>{% endif %}
+  <p>{{ period.start }} 至 {{ period.end }} · {{ guests }} 人 · 1 间</p>
+  {{ nightly(prices) }}
+  <p class="total">合计 ¥{{ prices.values()|sum|money }}</p>
+  <form method="post" action="{{ url_for('orders.create') }}">
+    {{ csrf() }}
+    {{ hidden('room_id', room.id) }}{{ hidden('guests', guests) }}
+    {{ hidden('start', period.start) }}{{ hidden('end', period.end) }}
+    {{ hidden('request_key', request_key) }}{{ hidden('quote_token', quote_token(prices)) }}
+    <button>确认并提交订单</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,5 +1,6 @@
 """Room search and booking quotes share the same nightly availability rules."""
 
+import json
 from collections import defaultdict
 from datetime import timedelta
 
@@ -10,8 +11,8 @@ from .domain import Period, Problem, cents, integer, today
 
 bp = Blueprint("public", __name__)
 ROOMS = """
-    SELECT r.id, r.hotel_id, r.name, r.capacity, r.active,
-           h.name AS hotel, h.city, h.zone, h.active AS hotel_active
+    SELECT r.id, r.hotel_id, r.name, r.capacity, r.active, r.description,
+           h.name AS hotel, h.city, h.address, h.zone, h.active AS hotel_active
     FROM rooms r JOIN hotels h ON h.id=r.hotel_id
 """
 
@@ -25,10 +26,13 @@ def get_room(room_id):
 
 def closed(hotel_id, period):
     start, end = period.bounds()
-    return one(
-        "SELECT id FROM closures WHERE hotel_id=? AND start<? AND end>?",
-        (hotel_id, end, start),
-    ) is not None
+    return (
+        one(
+            "SELECT id FROM closures WHERE hotel_id=? AND start<? AND end>?",
+            (hotel_id, end, start),
+        )
+        is not None
+    )
 
 
 def nightly_quote(room, period, guests, supply, credit=()):
@@ -74,8 +78,15 @@ def search_rooms(data, period, guests):
               ORDER BY h.city,h.name,r.name""",
         (guests, data.get("city", ""), data.get("hotel", ""), data.get("room", ""), end, start),
     )
+    if not rooms:
+        return []
     supply = defaultdict(list)
-    for night in rows("SELECT * FROM supply WHERE day>=? AND day<? ORDER BY room_id,day", (start, end)):
+    # Fetch nights for matching rooms only, using the (room_id, day) primary key.
+    for night in rows(
+        """SELECT * FROM supply WHERE room_id IN (SELECT value FROM json_each(?))
+           AND day>=? AND day<? ORDER BY room_id,day""",
+        (json.dumps([room["id"] for room in rooms]), start, end),
+    ):
         supply[night["room_id"]].append(night)
     results = []
     for room in rooms:

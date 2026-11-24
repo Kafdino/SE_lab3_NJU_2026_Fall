@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, hidden, nightly %}
+{% block title %}核对修改报价{% endblock %}
+{% block content %}
+<a href="{{ url_for('orders.detail', order_id=order.id) }}">← 保留原订单</a>
+<h1>核对修改报价</h1>
+<div class="split">
+  <section class="panel"><h2>原订单 #{{ order.id }}</h2>
+    <p>{{ order.hotel }} · {{ order.room }} · {{ order.guests }} 人</p>
+    {{ nightly(old_prices) }}<strong>¥{{ order.total|money }}</strong>
+  </section>
+  <section class="panel"><h2>新方案</h2>
+    <p>{{ room.hotel }} · {{ room.name }} · {{ guests }} 人</p>
+    {{ nightly(prices) }}<strong>¥{{ total|money }}</strong>
+    <p>价差 {{ '+' if total >= order.total else '−' }}¥{{ (total - order.total)|abs|money }}</p>
+    <form method="post" action="{{ url_for('orders.edit', order_id=order.id) }}">
+      {{ csrf() }}{{ hidden('version', order.version) }}{{ hidden('room_id', room.id) }}
+      {{ hidden('start', period.start) }}{{ hidden('end', period.end) }}{{ hidden('guests', guests) }}
+      {{ hidden('quote_token', quote_token(prices)) }}
+      <button>确认修改，转为待确认</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

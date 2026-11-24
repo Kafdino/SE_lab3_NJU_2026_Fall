@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import field, dates %}
+{% block title %}操作日志{% endblock %}
+{% block content %}
+<h1>操作日志</h1>
+<form class="panel fields">
+  {{ field('开始日期（UTC）', 'start', filters.start, 'date') }}
+  {{ field('结束日期（UTC）', 'end', filters.end, 'date') }}
+  {{ field('操作账号', 'actor', filters.actor) }}
+  {{ field('对象类型', 'kind', filters.kind) }}
+  {{ field('对象编号', 'object_id', filters.object_id, 'number', min=1) }}
+  {{ field('操作类型', 'action', filters.action) }}
+  <button>筛选日志</button>
+</form>
+<div class="table-wrap"><table>
+  <thead><tr><th>时间（UTC）</th><th>操作者</th><th>操作</th><th>对象</th><th>变更记录</th></tr></thead>
+  <tbody>{% for a in items %}
+    <tr><td>{{ a.time }}</td><td>{{ a.username }}</td><td>{{ a.action }}</td><td>{{ a.object_type }} #{{ a.object_id }}</td>
+      <td><details><summary>查看详情</summary>
+        <p>原因：{{ a.reason or '—' }}</p><p>之前</p><pre>{{ a.before_value }}</pre>
+        <p>之后</p><pre>{{ a.after_value }}</pre>
+      </details></td></tr>
+  {% else %}<tr><td colspan="5">没有匹配的记录。</td></tr>{% endfor %}</tbody>
+</table></div>
+<p>第 {{ page }} 页
+  {% if page > 1 %}<a href="{{ url_for('ops.journal', page=page-1, **filters) }}">上一页</a>{% endif %}
+  {% if more %}<a href="{{ url_for('ops.journal', page=page+1, **filters) }}">下一页</a>{% endif %}
+</p>
+{% endblock %}

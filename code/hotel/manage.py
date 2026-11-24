@@ -42,10 +42,19 @@ def save_hotel():
         key = before["id"]
         g.db.execute("UPDATE hotels SET name=?,city=?,zone=?,active=? WHERE id=?", (*fields, key))
     else:
-        key = g.db.execute("INSERT INTO hotels (name,city,zone,active) VALUES (?,?,?,?)", fields).lastrowid
+        key = g.db.execute(
+            "INSERT INTO hotels (name,city,zone,active) VALUES (?,?,?,?)", fields
+        ).lastrowid
+    g.db.execute("UPDATE hotels SET address=? WHERE id=?", (data.get("address", "").strip(), key))
     audit(
-        g.user["id"], key, "维护酒店", "酒店", key, before,
-        dict(by_id("hotels", key)), data.get("reason", ""),
+        g.user["id"],
+        key,
+        "维护酒店",
+        "酒店",
+        key,
+        before,
+        dict(by_id("hotels", key)),
+        data.get("reason", ""),
     )
     flash("酒店资料已保存。")
     return redirect(url_for("manage.hotels"), 303)
@@ -55,18 +64,20 @@ def save_hotel():
 @allow("admin")
 def accounts():
     items = rows(
-        """SELECT u.id,u.username,u.role,u.active,h.name AS hotel FROM users u
+        """SELECT u.id,u.username,u.display_name,u.role,u.active,h.name AS hotel FROM users u
            LEFT JOIN hotels h ON h.id=u.hotel_id ORDER BY u.id"""
     )
     selected = by_id("users", request.args["id"]) if request.args.get("id") else None
     return render_template(
-        "accounts.html", items=items, selected=selected,
+        "accounts.html",
+        items=items,
+        selected=selected,
         hotels=rows("SELECT id,name FROM hotels ORDER BY name"),
     )
 
 
 def account_snapshot(user):
-    return {key: user[key] for key in ("username", "role", "hotel_id", "active")}
+    return {key: user[key] for key in ("username", "display_name", "role", "hotel_id", "active")}
 
 
 @bp.post("/accounts")
@@ -88,9 +99,14 @@ def save_account():
     fields = (username, role, hotel, active)
     if old:
         key = old["id"]
-        g.db.execute("UPDATE users SET username=?,role=?,hotel_id=?,active=? WHERE id=?", (*fields, key))
+        g.db.execute(
+            "UPDATE users SET username=?,role=?,hotel_id=?,active=? WHERE id=?", (*fields, key)
+        )
         if password:
-            g.db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), key))
+            g.db.execute(
+                "UPDATE users SET password_hash=? WHERE id=?",
+                (generate_password_hash(password), key),
+            )
         if password or (role, hotel, active) != (old["role"], old["hotel_id"], old["active"]):
             g.db.execute("DELETE FROM sessions WHERE user_id=?", (key,))
     else:
@@ -98,9 +114,18 @@ def save_account():
             "INSERT INTO users (username,role,hotel_id,active,password_hash) VALUES (?,?,?,?,?)",
             (*fields, generate_password_hash(password)),
         ).lastrowid
+    g.db.execute(
+        "UPDATE users SET display_name=? WHERE id=?", (data.get("display_name", "").strip(), key)
+    )
     audit(
-        g.user["id"], hotel, "维护账号", "账号", key, account_snapshot(old) if old else None,
-        account_snapshot(by_id("users", key)), data.get("reason", ""),
+        g.user["id"],
+        hotel,
+        "维护账号",
+        "账号",
+        key,
+        account_snapshot(old) if old else None,
+        account_snapshot(by_id("users", key)),
+        data.get("reason", ""),
     )
     flash("账号资料已保存。")
     return redirect(url_for("manage.accounts"), 303)

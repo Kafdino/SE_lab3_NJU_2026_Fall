@@ -1,5 +1,6 @@
 """Order lifecycle. Callers run mutations inside a single write transaction."""
 
+import hashlib
 import json
 
 from flask import g
@@ -95,12 +96,24 @@ def save_nights(order_id, prices):
 
 
 def snapshot(order_id):
-    order = dict(one(
-        "SELECT room_id,start,end,guests,state,total,version FROM orders WHERE id=?",
-        (order_id,),
-    ))
+    order = dict(
+        one(
+            "SELECT room_id,start,end,guests,state,total,version FROM orders WHERE id=?",
+            (order_id,),
+        )
+    )
     order["nights"] = order_nights(order_id)
     return order
+
+
+def quote_token(prices):
+    """Identify the exact nightly prices shown on the confirmation page."""
+    return hashlib.sha256(json.dumps(sorted(prices.items())).encode()).hexdigest()
+
+
+def verify_quote(data, prices):
+    if "quote_token" in data and data["quote_token"] != quote_token(prices):
+        raise Problem("逐晚价格已变动，请重新核对报价后提交。", 409)
 
 
 def create(data):
@@ -118,6 +131,7 @@ def create(data):
         return previous["id"]
     unique_booking(guest, room["id"], period)
     prices = quote(room, period, guests)
+    verify_quote(data, prices)
     order_id = g.db.execute(
         """INSERT INTO orders
            (guest_id,room_id,start,end,guests,state,total,request_key,original_payload)
@@ -130,17 +144,26 @@ def create(data):
     return order_id
 
 
-def edit(order, data):
+def edit_quote(order, data):
     check_version(order, data)
-    if order["state"] not in {"pending", "confirmed"} or today(order["zone"]).isoformat() >= order["start"]:
+    if (
+        order["state"] not in {"pending", "confirmed"}
+        or today(order["zone"]).isoformat() >= order["start"]
+    ):
         raise Problem("只有入住日前的待确认或已确认订单可以修改。", 409)
     room, period, guests = selection(data)
-    before = snapshot(order["id"])
-    old_prices = before["nights"]
+    old_prices = order_nights(order["id"])
     credit = old_prices if room["id"] == order["room_id"] else ()
     unique_booking(g.user["id"], room["id"], period, order["id"])
     prices = quote(room, period, guests, credit)
-    old = inventory_keys(order["room_id"], old_prices)
+    return room, period, guests, prices
+
+
+def edit(order, data):
+    room, period, guests, prices = edit_quote(order, data)
+    verify_quote(data, prices)
+    before = snapshot(order["id"])
+    old = inventory_keys(order["room_id"], before["nights"])
     new = inventory_keys(room["id"], prices)
     change_stock(old - new, -1)
     change_stock(new - old, 1)
@@ -157,12 +180,19 @@ def edit(order, data):
 
 def impacted(order):
     room = get_room(order["room_id"])
-    if not room["active"] or not room["hotel_active"] or closed(room["hotel_id"], Period.read(order)):
+    if (
+        not room["active"]
+        or not room["hotel_active"]
+        or closed(room["hotel_id"], Period.read(dict(order)))
+    ):
         return True
-    return one(
-        "SELECT 1 FROM supply WHERE room_id=? AND stopped AND day>=? AND day<?",
-        (room["id"], order["start"], order["end"]),
-    ) is not None
+    return (
+        one(
+            "SELECT 1 FROM supply WHERE room_id=? AND stopped AND day>=? AND day<?",
+            (room["id"], order["start"], order["end"]),
+        )
+        is not None
+    )
 
 
 def transition(order, action, data):
@@ -175,7 +205,7 @@ def transition(order, action, data):
         raise Problem("订单当前状态不允许此操作。", 409)
     reason = data.get("reason", "").strip()
     affected = impacted(order)
-    if affected and action in {"confirm", "checkin"}:
+    if affected and action in {"confirm", "checkin", "reject"}:
         raise Problem("订单受停售或停业影响，请先处理。", 409)
     if action == "disrupt" or (action == "checkout" and affected):
         if not affected:
@@ -193,7 +223,12 @@ def transition(order, action, data):
         change_stock(inventory_keys(order["room_id"], order_nights(order["id"])), -1)
     g.db.execute("UPDATE orders SET state=?,version=version+1 WHERE id=?", (target, order["id"]))
     audit(
-        g.user["id"], order["hotel_id"], ACTIONS[action], "订单", order["id"],
+        g.user["id"],
+        order["hotel_id"],
+        ACTIONS[action],
+        "订单",
+        order["id"],
         {"state": order["state"], "version": order["version"]},
-        {"state": target, "version": order["version"] + 1}, reason,
+        {"state": target, "version": order["version"] + 1},
+        reason,
     )

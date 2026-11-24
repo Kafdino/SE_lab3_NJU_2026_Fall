@@ -1,5 +1,7 @@
 """Hotel staff inventory, closure, statistics and audit pages."""
 
+from datetime import timedelta
+
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from .auth import allow
@@ -29,7 +31,9 @@ def inventory():
         (hotel, *period.bounds()),
     )
     closures = rows("SELECT * FROM closures WHERE hotel_id=? ORDER BY start", (hotel,))
-    return render_template("inventory.html", rooms=rooms, supply=supply, closures=closures, period=period)
+    return render_template(
+        "inventory.html", rooms=rooms, supply=supply, closures=closures, period=period
+    )
 
 
 @bp.post("/rooms")
@@ -44,18 +48,27 @@ def save_room():
     if data.get("id"):
         room = staff_room(data["id"])
         key = room["id"]
-        before = {field: room[field] for field in ("name", "capacity", "active")}
+        before = {field: room[field] for field in ("name", "capacity", "active", "description")}
         g.db.execute(
-            "UPDATE rooms SET name=?, capacity=?, active=? WHERE id=?", (name, capacity, active, key)
+            "UPDATE rooms SET name=?, capacity=?, active=? WHERE id=?",
+            (name, capacity, active, key),
         )
     else:
         key = g.db.execute(
             "INSERT INTO rooms (hotel_id,name,capacity,active) VALUES (?,?,?,?)",
             (hotel, name, capacity, active),
         ).lastrowid
+    description = data.get("description", "").strip()
+    g.db.execute("UPDATE rooms SET description=? WHERE id=?", (description, key))
     audit(
-        g.user["id"], hotel, "维护房型", "房型", key, before,
-        {"name": name, "capacity": capacity, "active": active}, data.get("reason", ""),
+        g.user["id"],
+        hotel,
+        "维护房型",
+        "房型",
+        key,
+        before,
+        {"name": name, "capacity": capacity, "active": active, "description": description},
+        data.get("reason", ""),
     )
     flash("房型已保存。")
     return redirect(url_for("ops.inventory"), 303)
@@ -66,7 +79,14 @@ def save_room():
 def save_supply():
     data = request.form
     room = staff_room(data.get("room_id"))
-    period = Period.read(data)
+    single_day = data.get("day")
+    if single_day:
+        day = iso_day(single_day)
+        if day == day.max:
+            raise Problem("该日期不能作为住宿日。")
+        period = Period(day, day + timedelta(days=1))
+    else:
+        period = Period.read(data)
     quantity = integer(data.get("quantity"), "总房量", 0)
     price = cents(data.get("price"))
     stopped = int(data.get("stopped") == "1")
@@ -75,6 +95,14 @@ def save_supply():
         "SELECT * FROM supply WHERE room_id=? AND day>=? AND day<? ORDER BY day",
         (room["id"], *period.bounds()),
     )
+    if single_day:
+        current = (
+            "/".join(str(old[0][k]) for k in ("quantity", "used", "price", "stopped"))
+            if old
+            else None
+        )
+        if current != data.get("original"):
+            raise Problem("该日房态已变更，请刷新后再编辑。", 409)
     if any(night["used"] > quantity for night in old):
         raise Problem("新总房量小于已占用量，整段房态均保留原值。", 409)
     g.db.executemany(
@@ -84,13 +112,23 @@ def save_supply():
         ((room["id"], day, quantity, price, stopped) for day in period.days()),
     )
     audit(
-        g.user["id"], room["hotel_id"], "调整每日供给", "房型", room["id"],
+        g.user["id"],
+        room["hotel_id"],
+        "调整每日供给",
+        "房型",
+        room["id"],
         [dict(night) for night in old],
-        {"start": data["start"], "end": data["end"], "quantity": quantity, "price": price, "stopped": stopped},
+        {
+            "start": period.start.isoformat(),
+            "end": period.end.isoformat(),
+            "quantity": quantity,
+            "price": price,
+            "stopped": stopped,
+        },
         reason,
     )
     flash("已保存整段房态。")
-    return redirect(url_for("ops.inventory", start=data["start"], end=data["end"]), 303)
+    return redirect(url_for("ops.inventory", start=period.start, end=period.end), 303)
 
 
 @bp.post("/closures")
@@ -104,8 +142,13 @@ def add_closure():
         (hotel, *period.bounds(), reason),
     ).lastrowid
     audit(
-        g.user["id"], hotel, "设置停业", "停业区间", key,
-        after={"start": request.form["start"], "end": request.form["end"]}, reason=reason,
+        g.user["id"],
+        hotel,
+        "设置停业",
+        "停业区间",
+        key,
+        after={"start": request.form["start"], "end": request.form["end"]},
+        reason=reason,
     )
     flash("停业区间已生效，请逐单联系受影响的顾客。")
     return redirect(url_for("orders.index", affected=1), 303)
@@ -139,8 +182,12 @@ def statistics():
         (g.user["hotel_id"], start.isoformat(), end.isoformat()),
     )
     count = sum(row["amount"] for row in result)
-    revenue = sum(row["value"] for row in result if row["state"] in {"pending", "confirmed", "in_house"})
-    return render_template("statistics.html", result=result, count=count, revenue=revenue, data=data)
+    revenue = sum(
+        row["value"] for row in result if row["state"] in {"pending", "confirmed", "in_house"}
+    )
+    return render_template(
+        "statistics.html", result=result, count=count, revenue=revenue, data=data
+    )
 
 
 @bp.get("/audit")
@@ -166,9 +213,12 @@ def journal():
     page = integer(data.get("page", "1"), "页码")
     items = rows(
         """SELECT a.*,u.username FROM audit a JOIN users u ON u.id=a.actor WHERE """
-        + " AND ".join(clauses) + " ORDER BY a.id DESC LIMIT 51 OFFSET ?",
+        + " AND ".join(clauses)
+        + " ORDER BY a.id DESC LIMIT 51 OFFSET ?",
         (*params, (page - 1) * 50),
     )
     filters = data.to_dict()
     filters.pop("page", None)
-    return render_template("audit.html", items=items[:50], more=len(items)>50, page=page, filters=filters)
+    return render_template(
+        "audit.html", items=items[:50], more=len(items) > 50, page=page, filters=filters
+    )

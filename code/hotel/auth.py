@@ -63,13 +63,16 @@ def login():
         (request.form.get("username", "").strip(),),
     )
     if not user or not check_password_hash(user["password_hash"], request.form.get("password", "")):
-        raise Problem("账号或密码有误，或该账号已停用。", 401)
+        return render_template("login.html", message="账号或密码有误，或该账号已停用。"), 401
     revoke()
     now = int(time.time())
     g.db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
     token = secrets.token_urlsafe(32)
     g.db.execute("INSERT INTO sessions VALUES (?,?,?)", (token, user["id"], now + 8 * 3600))
     session["token"] = token
+    selection = {key: request.args.get(key) for key in ("room_id", "start", "end", "guests")}
+    if user["role"] == "guest" and all(selection.values()):
+        return redirect(url_for("orders.reserve", **selection), 303)
     return redirect(url_for(HOME[user["role"]]), 303)
 
 

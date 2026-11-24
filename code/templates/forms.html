@@ -1,0 +1,49 @@
+{% macro csrf() -%}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro field(label, name, value='', type='text', required=false, min=none, step=none) -%}
+  <label>{{ label }}
+    <input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}"
+           {% if required %}required{% endif %}
+           {% if min is not none %}min="{{ min }}"{% endif %}
+           {% if step is not none %}step="{{ step }}"{% endif %}>
+  </label>
+{%- endmacro %}
+
+{% macro dates(start, end, first='入住', last='退房') -%}
+  {{ field(first, 'start', start, 'date', true) }}
+  {{ field(last, 'end', end, 'date', true) }}
+{%- endmacro %}
+
+{% macro hidden(key, value) -%}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+{%- endmacro %}
+
+{% macro check(label, name, checked=false) -%}
+  <label class="check"><input type="checkbox" name="{{ name }}" value="1" {% if checked %}checked data-original="1"{% endif %}>{{ label }}</label>
+{%- endmacro %}
+
+{% macro nightly(prices) -%}
+  <dl class="nightly">
+    {% for day, price in prices.items() %}
+      <div><dt>{{ day }}</dt><dd>¥{{ price|money }}</dd></div>
+    {% endfor %}
+  </dl>
+{%- endmacro %}
+
+{% macro status(state) -%}
+  <span class="state {{ state }}">{{ states[state] }}</span>
+{%- endmacro %}
+
+{% macro room_select(rooms, selected=none) -%}
+  <label>房型
+    <select name="room_id" required>
+      {% for r in rooms %}
+        <option value="{{ r.id }}" {% if r.id == selected %}selected{% endif %}>
+          {% if r.hotel %}{{ r.hotel }} · {% endif %}{{ r.name }}
+        </option>
+      {% endfor %}
+    </select>
+  </label>
+{%- endmacro %}

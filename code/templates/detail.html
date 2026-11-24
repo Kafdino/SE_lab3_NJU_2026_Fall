@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, hidden, field, dates, nightly, status, check, room_select %}
+{% block title %}订单详情{% endblock %}
+{% block content %}
+<a href="{{ url_for('orders.index') }}">← 订单列表</a>
+<h1>订单 #{{ order.id }}</h1>
+<div class="split">
+<section class="panel">
+  {{ status(order.state) }}
+  <h2>{{ order.hotel }} · {{ order.room }}</h2>
+  <p>{{ order.start }} 至 {{ order.end }} · {{ order.guests }} 人 · 1 间</p>
+  <p class="meta">顾客 {{ order.username }} · 版本 {{ order.version }}</p>
+  {{ nightly(nights) }}
+  <p class="total">预订总价 ¥{{ order.total|money }}</p>
+</section>
+<div>
+  {% if affected and order.state in ('pending', 'confirmed', 'in_house') %}
+    <p class="notice">此订单受停售或停业影响，请联系酒店协调处理。</p>
+  {% endif %}
+  {% if actions %}
+    <section class="panel"><h2>订单操作</h2>
+    {% for action in actions %}
+      <details>
+        <summary>{{ labels[action] }}</summary>
+        <form class="stack" method="post" action="{{ url_for('orders.act', order_id=order.id, action=action) }}">
+          {{ csrf() }}{{ hidden('version', order.version) }}
+          {% if action == 'disrupt' or (action == 'checkout' and affected) %}
+            {{ check('已联系顾客并完成协调', 'contacted') }}
+            {{ field('联系与处置记录', 'reason', required=true) }}
+          {% else %}{{ field('备注（选填）', 'reason') }}{% endif %}
+          {% if action == 'checkout' %}{{ check('顾客已实际离店', 'departed') }}{% endif %}
+          {% if action in ('reject', 'cancel', 'disrupt') %}<p>确认后将归还本单占用的库存，此操作不可撤销。</p>{% endif %}
+          <button>提交 · {{ labels[action] }}</button>
+        </form>
+      </details>
+    {% endfor %}
+    </section>
+  {% endif %}
+  {% if editable %}
+    <section class="panel"><h2>修改预订</h2>
+      <form class="stack" method="get" action="{{ url_for('orders.preview_edit', order_id=order.id) }}">
+        {{ hidden('version', order.version) }}
+        {{ room_select(rooms, order.room_id) }}
+        {{ dates(order.start, order.end) }}
+        {{ field('入住人数', 'guests', order.guests, 'number', true, 1) }}
+        <small>提交后按当前逐晚价格重新计价，订单回到待确认。</small>
+        <button>查看新报价与价差</button>
+      </form>
+    </section>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

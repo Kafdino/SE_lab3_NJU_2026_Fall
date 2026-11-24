@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, field, check, hidden %}
+{% block title %}账号管理{% endblock %}
+{% block content %}
+<h1>账号管理</h1>
+<div class="split">
+<div class="table-wrap"><table>
+  <thead><tr><th>账号</th><th>角色</th><th>归属酒店</th><th>状态</th></tr></thead>
+  <tbody>{% for u in items %}
+    <tr><td><a href="{{ url_for('manage.accounts', id=u.id) }}">{{ u.username }}</a> {{ u.display_name }}</td>
+      <td>{{ roles[u.role] }}</td><td>{{ u.hotel or '—' }}</td><td>{{ '启用' if u.active else '停用' }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<section class="panel"><h2>{{ '修改账号' if selected else '新增账号' }}</h2>
+  <form method="post" class="stack" data-disable-message="确认停用此账号？现有会话将失效。">
+    {{ csrf() }}
+    {% if selected %}{{ hidden('id', selected.id) }}{% endif %}
+    {{ field('姓名', 'display_name', selected.display_name) }}
+    {{ field('账号', 'username', selected.username, required=true) }}
+    <label>{{ '新密码（留空保留原密码）' if selected else '初始密码' }}
+      <input type="password" name="password" autocomplete="new-password" {% if not selected %}required{% endif %}>
+    </label>
+    <label>角色<select name="role">
+      {% for key, name in roles.items() %}<option value="{{ key }}" {% if selected.role == key %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <label>员工所属酒店<select name="hotel_id">
+      <option value="">无</option>
+      {% for h in hotels %}<option value="{{ h.id }}" {% if selected.hotel_id == h.id %}selected{% endif %}>{{ h.name }}</option>{% endfor %}
+    </select></label>
+    {{ check('账号启用', 'active', not selected or selected.active) }}
+    {{ field('变更原因', 'reason') }}<button>保存账号</button>
+    {% if selected %}<a href="{{ url_for('manage.accounts') }}">切换到新增账号</a>{% endif %}
+  </form>
+</section>
+</div>
+{% endblock %}
