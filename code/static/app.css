@@ -56,7 +56,7 @@ h3 { font: 600 1.45rem "SimSun", serif; margin: .65rem 0; }
 .inventory-range { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .audit-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 .audit-filters > button { grid-area: 2 / 4; }
-.audit-filters > label:nth-of-type(4) { grid-column: 1; }
+.audit-filters > :nth-child(4) { grid-column: 1; }
 .profile-fields { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(8rem, .5fr); gap: 1rem; }
 .editor-heading, .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .editor-heading { margin-bottom: 1rem; }
@@ -76,6 +76,17 @@ input, select, textarea {
   font-size: 1rem;
 }
 input:not([type=checkbox]):not([type=hidden]), select { height: var(--control-height); }
+time { white-space: nowrap; }
+.date-field { position: relative; min-width: 0; }
+.filters > .date-field { width: 10.5rem; max-width: 100%; }
+.date-field:has(.calendar-button) input[type=text] { padding-right: 2.3rem; }
+.calendar-button {
+  position: absolute; right: 1px; bottom: 1px; width: 2rem;
+  height: calc(var(--control-height) - 2px); min-height: 0; padding: 0;
+  border: 0; background: transparent; color: var(--sea);
+}
+.calendar-button:hover { background: #edf3f1; }
+.date-field .native-picker { position: absolute; bottom: 0; right: 0; width: 1px; opacity: 0; pointer-events: none; }
 textarea { resize: vertical; min-height: 4.25rem; }
 .check { display: flex; align-items: center; min-height: var(--control-height); gap: .5rem; }
 .check input { flex: none; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--sea); }
@@ -167,7 +178,7 @@ tr:has(.state) td { vertical-align:middle; }
 }
 @container (max-width: 44rem) {
   .audit-filters, .inventory-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .audit-filters > label:nth-of-type(4), .audit-filters > button { grid-area: auto; }
+  .audit-filters > :nth-child(4), .audit-filters > button { grid-area: auto; }
   .audit-filters > button { grid-column: 1 / -1; justify-self: end; }
 }
 @container (max-width: 32rem) {
@@ -176,9 +187,10 @@ tr:has(.state) td { vertical-align:middle; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .8rem;
   }
+  .filters > .date-field { width: auto; }
   .filters > .filter-actions, .profile-fields > label:first-child { grid-column: 1 / -1; }
-  .filters:has(> label:only-of-type) { grid-template-columns: 1fr auto; }
-  .filters:has(> label:only-of-type) > .filter-actions { grid-column: auto; }
+  .filters:has(> label:first-child:nth-last-child(2)) { grid-template-columns: 1fr auto; }
+  .filters:has(> label:first-child:nth-last-child(2)) > .filter-actions { grid-column: auto; }
   .filters > button { justify-self: start; }
   .search-form button { grid-column: 1 / -1; justify-self: end; }
   .daily-editor .filters > label { grid-column: 1 / -1; }
@@ -186,7 +198,7 @@ tr:has(.state) td { vertical-align:middle; }
 }
 @container (max-width: 23rem) {
   .audit-filters, .inventory-range, .closure-fields, .filters, .search-form .fields { grid-template-columns: 1fr; }
-  .filters:has(> label:only-of-type) { grid-template-columns: 1fr; }
+  .filters:has(> label:first-child:nth-last-child(2)) { grid-template-columns: 1fr; }
   .profile-fields { grid-template-columns: minmax(0, 1fr) 6.5rem; }
 }
 @media(prefers-reduced-motion:reduce){.landscape-panorama{transition:none!important}}

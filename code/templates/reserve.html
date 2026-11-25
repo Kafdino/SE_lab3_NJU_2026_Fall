@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'forms.html' import csrf, hidden, nightly %}
+{% from 'forms.html' import date_range, csrf, hidden, nightly %}
 {% block title %}确认预订{% endblock %}
 {% block content %}
 <h1>确认预订</h1>
@@ -7,7 +7,7 @@
   <span class="meta">{{ room.city }} · {{ room.hotel }}</span>
   <h2>{{ room.name }}</h2>
   {% if room.address %}<p>{{ room.address }}</p>{% endif %}
-  <p>{{ period.start }} 至 {{ period.end }} · {{ guests }} 人 · 1 间</p>
+  <p>{{ date_range(period.start, period.end) }} · {{ guests }} 人 · 1 间</p>
   {{ nightly(prices) }}
   <p class="total">合计 ¥{{ prices.values()|sum|money }}</p>
   <form method="post" action="{{ url_for('orders.create') }}">

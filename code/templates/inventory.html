@@ -40,7 +40,7 @@
 {{ csrf() }}{{ hidden('room_id',selected.id) }}{{ hidden('start',period.start) }}{{ hidden('end',period.end) }}
 <div class="table-wrap"><table><thead><tr><th>住宿日期</th><th>总房量</th><th>已占用</th><th>余量 · 已保存</th><th>每晚价格（元）</th><th>停售</th></tr></thead><tbody>
 {% for s in supply %}<tr>
-<td>{{ s.day }}{{ hidden('day',s.day) }}{{ hidden('original_'~s.day,[s.quantity,s.used,s.price,s.stopped]|join('/')) }}</td>
+<td><time>{{ s.day }}</time>{{ hidden('day',s.day) }}{{ hidden('original_'~s.day,[s.quantity,s.used,s.price,s.stopped]|join('/')) }}</td>
 <td><input aria-label="{{ s.day }} 总房量" type="number" required name="quantity_{{ s.day }}" min="{{ s.used }}" value="{{ s.quantity }}"></td>
 <td>{{ s.used }}</td><td>{{ s.quantity-s.used }}</td>
 <td><div class="stepper"><button type="button" data-step="-1" aria-label="降低每晚价格">−</button><input aria-label="{{ s.day }} 每晚价格" required name="price_{{ s.day }}" type="number" min="0" step=".01" value="{{ '%.2f'|format(s.price/100) }}"><button type="button" data-step="1" aria-label="提高每晚价格">+</button></div></td>

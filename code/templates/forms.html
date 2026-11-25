@@ -3,12 +3,18 @@
 {%- endmacro %}
 
 {% macro field(label, name, value='', type='text', required=false, min=none, step=none) -%}
+  {% if type == 'date' %}<div class="date-field">{% endif %}
   <label>{{ label }}
     <input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}"
            {% if required %}required{% endif %}
            {% if min is not none %}min="{{ min }}"{% endif %}
            {% if step is not none %}step="{{ step }}"{% endif %}>
   </label>
+  {% if type == 'date' %}</div>{% endif %}
+{%- endmacro %}
+
+{% macro date_range(start, end) -%}
+  <time>{{ start }}</time> 至 <time>{{ end }}</time>
 {%- endmacro %}
 
 {% macro dates(start, end, first='入住', last='退房') -%}
@@ -27,7 +33,7 @@
 {% macro nightly(prices) -%}
   <dl class="nightly">
     {% for day, price in prices.items() %}
-      <div><dt>{{ day }}</dt><dd>¥{{ price|money }}</dd></div>
+      <div><dt><time>{{ day }}</time></dt><dd>¥{{ price|money }}</dd></div>
     {% endfor %}
   </dl>
 {%- endmacro %}

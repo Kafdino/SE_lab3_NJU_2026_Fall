@@ -1,8 +1,8 @@
-{% from 'forms.html' import csrf, hidden, field, dates, nightly, status, check, room_select %}
+{% from 'forms.html' import date_range, csrf, hidden, field, dates, nightly, status, check, room_select %}
 <section class="panel">
   <h2>订单 #{{ order.id }}</h2>{{ status(order.state) }}
   <h2>{{ order.hotel }} · {{ order.room }}</h2>
-  <p>{{ order.start }} 至 {{ order.end }} · {{ order.guests }} 人 · 1 间</p>
+  <p>{{ date_range(order.start, order.end) }} · {{ order.guests }} 人 · 1 间</p>
   <p class="meta">顾客 {{ order.username }} · 版本 {{ order.version }}</p>
   {{ nightly(nights) }}
   <p class="total">预订总价 ¥{{ order.total|money }}</p>

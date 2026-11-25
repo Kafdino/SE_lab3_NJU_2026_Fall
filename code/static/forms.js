@@ -1,3 +1,38 @@
+// Keep the browser calendar and give typing and empty dates a consistent format.
+for (const field of document.querySelectorAll(".date-field")) {
+  const input = field.querySelector("input");
+  if (input.type !== "date" || !input.showPicker) continue;
+  const picker = document.createElement("input");
+  picker.type = "date";
+  picker.className = "native-picker";
+  picker.tabIndex = -1;
+  picker.setAttribute("aria-hidden", "true");
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "calendar-button";
+  button.setAttribute("aria-label", field.textContent.trim() + "，打开日历");
+  button.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18"/></svg>';
+
+  input.type = "text";
+  input.placeholder = input.required ? "年-月-日" : "不限日期";
+  input.title = "日期格式为年-月-日，例如 2026-11-25";
+  function syncDate() {
+    picker.value = /^\d{4}-\d{2}-\d{2}$/.test(input.value) ? input.value : "";
+    input.setCustomValidity(input.value === picker.value ? "" : "请输入有效日期，例如 2026-11-25");
+  }
+  input.addEventListener("input", syncDate);
+  button.addEventListener("click", () => { syncDate(); picker.showPicker(); });
+  picker.addEventListener("change", () => {
+    input.value = picker.value;
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+    input.focus();
+  });
+  input.form.addEventListener("reset", () => requestAnimationFrame(syncDate));
+  field.append(picker, button);
+  syncDate();
+}
+
 // Keep the original button label until the browser has accepted the form.
 document.addEventListener("submit", (event) => {
   const form = event.target;

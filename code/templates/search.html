@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'forms.html' import field, dates %}
+{% from 'forms.html' import date_range, field, dates %}
 {% block content %}
 <h1>房型查询</h1>
 <form class="panel search-form" method="get">
@@ -21,7 +21,7 @@
 <section id="availability">
 {% if cleared %}<p class="notice" role="status">此前所选房型在当前条件下已不可订，以下列出其他可订房型。</p>{% endif %}
 <div class="section-title"><div><h2>可订房型</h2>
-  <span>{{ data.city or '全部城市' }} · {{ data.start }} 至 {{ data.end }} · {{ data.guests }} 位入住 · 预订 1 间</span></div>
+  <span>{{ data.city or '全部城市' }} · {{ date_range(data.start, data.end) }} · {{ data.guests }} 位入住 · 预订 1 间</span></div>
   <span>{{ results|length }} 个结果</span>
 </div>
 <div class="table-wrap"><table><thead><tr><th>酒店与房型</th><th>每晚价格</th><th>住宿合计</th><th>预订</th></tr></thead>
