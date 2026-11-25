@@ -3,7 +3,7 @@
 {% block title %}操作日志{% endblock %}
 {% block content %}
 <h1>操作日志</h1>
-<form class="panel fields">
+<form class="panel fields audit-filters">
   {{ field('开始日期（UTC）', 'start', filters.start, 'date') }}
   {{ field('结束日期（UTC）', 'end', filters.end, 'date') }}
   {{ field('操作账号', 'actor', filters.actor) }}
@@ -26,7 +26,7 @@
 {% if selected %}<section class="panel"><h2>操作详情</h2>
 <p>{{ selected.time }} · {{ selected.username }} · {{ selected.action }} · {{ selected.object_type }} #{{ selected.object_id }}</p>
 <p>原因：{{ selected.reason or '—' }}</p>
-<table><thead><tr><th>变更字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>变更字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>
 {% for key,before,after in changes %}<tr><td>{{ key }}</td><td><pre>{{ before if before is not none else '—' }}</pre></td><td><pre>{{ after if after is not none else '—' }}</pre></td></tr>{% endfor %}
-</tbody></table></section>{% endif %}
+</tbody></table></div></section>{% endif %}
 {% endblock %}

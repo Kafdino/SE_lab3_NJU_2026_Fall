@@ -4,17 +4,19 @@
 {% block content %}
 <h1>{{ self.title() }}</h1>
 <form class="panel filters" action="{{ url_for('orders.index') }}">
-  {% if not guest %}{{ field('订单号 / 顾客','q',request.args.q) }}{{ field('入住日期从','start',request.args.start,'date') }}{{ field('至','end',request.args.end,'date') }}{% endif %}
+  {% if not guest %}{{ field('订单号 / 顾客','q',request.args.q) }}{{ field('入住日期从','start',request.args.start,'date') }}{{ field('入住日期至','end',request.args.end,'date') }}{% endif %}
   <label>订单状态<select name="state">
     <option value="">全部状态</option>
     {% for key, name in states.items() %}
       <option value="{{ key }}" {% if request.args.state == key %}selected{% endif %}>{{ name }}</option>
     {% endfor %}
   </select></label>
-  {% if not guest %}
-    <label class="check"><input type="checkbox" name="affected" value="1" {% if request.args.affected == '1' %}checked{% endif %}>仅受停售或停业影响</label>
-  {% endif %}
-  <button>筛选</button>
+  <div class="filter-actions">
+    {% if not guest %}
+      <label class="check"><input type="checkbox" name="affected" value="1" {% if request.args.affected == '1' %}checked{% endif %}>仅受停售或停业影响</label>
+    {% endif %}
+    <button>筛选</button>
+  </div>
 </form>
 <div class="order-layout">{% if guest %}
 <div class="table-wrap order-list">{% for o in orders %}

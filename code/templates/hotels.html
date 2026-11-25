@@ -3,7 +3,7 @@
 {% block title %}酒店管理{% endblock %}
 {% block content %}
 <h1>酒店管理</h1>
-<form class="panel filters" method="get">{{ field('搜索酒店名称','q',request.args.q) }}<button>查询</button><a href="{{ url_for('manage.hotels') }}">新增</a></form>
+<form class="panel filters" method="get">{{ field('搜索酒店名称','q',request.args.q) }}<div class="filter-actions"><button>查询</button><a class="button secondary-action" href="{{ url_for('manage.hotels',_anchor='editor') }}">新增</a></div></form>
 <div class="split">
 <div class="table-wrap"><table>
   <thead><tr><th>酒店</th><th>城市</th><th>地址</th><th>时区</th><th>营业状态</th></tr></thead>
@@ -12,7 +12,7 @@
       <td>{{ h.city }}</td><td>{{ h.address or "—" }}</td><td>{{ h.zone }}</td><td>{{ '营业' if h.active else '停业' }}</td></tr>
   {% endfor %}</tbody>
 </table></div>
-<section class="panel"><h2>{{ '修改酒店' if selected else '新增酒店' }}</h2>
+<section id="editor" class="panel"><h2>{{ '修改酒店' if selected else '新增酒店' }}</h2>
   <form method="post" class="stack" data-disable-message="确认停业？新预订将被阻止，已有订单须另行处置。">
     {{ csrf() }}
     {% if selected %}{{ hidden('id', selected.id) }}{% endif %}
@@ -22,7 +22,6 @@
     {{ field('时区', 'zone', selected.zone if selected else 'Asia/Shanghai', required=true) }}
     {{ check('营业', 'active', not selected or selected.active) }}
     {{ field('变更原因', 'reason') }}<button>保存酒店</button>
-    {% if selected %}<a href="{{ url_for('manage.hotels') }}">切换到新增酒店</a>{% endif %}
   </form>
 </section>
 </div>

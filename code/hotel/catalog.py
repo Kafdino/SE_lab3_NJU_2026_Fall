@@ -11,7 +11,7 @@ from .domain import Period, Problem, cents, integer, today
 
 bp = Blueprint("public", __name__)
 ROOMS = """
-    SELECT r.id, r.hotel_id, r.name, r.capacity, r.active, r.description,
+    SELECT r.id, r.hotel_id, r.name, r.capacity, r.active, r.description, r.bed,
            h.name AS hotel, h.city, h.address, h.zone, h.active AS hotel_active
     FROM rooms r JOIN hotels h ON h.id=r.hotel_id
 """

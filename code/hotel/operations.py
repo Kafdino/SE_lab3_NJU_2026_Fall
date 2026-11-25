@@ -145,7 +145,15 @@ def save_room():
         data.get("reason", ""),
     )
     flash("房型已保存。")
-    return redirect(url_for("ops.inventory", room_id=key), 303)
+    return redirect(
+        url_for(
+            "ops.inventory",
+            room_id=key,
+            start=request.args.get("start"),
+            end=request.args.get("end"),
+        ),
+        303,
+    )
 
 
 @bp.post("/inventory")

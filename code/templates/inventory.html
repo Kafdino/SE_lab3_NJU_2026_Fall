@@ -3,29 +3,37 @@
 {% block title %}房型与库存{% endblock %}
 {% block content %}
 <h1>房型与库存</h1>
+{% set creating = not selected or request.args.get('new') == '1' %}
+{% if rooms and not creating %}
 <form class="filters panel">
   {{ room_select(rooms, selected.id) }}
   {{ dates(period.start, period.end, '开始日期（含）', '结束日期（不含）') }}
   <button>查看每日房态</button>
 </form>
-<section class="panel"><h2>房型资料</h2>
-  {% for r in rooms if selected and r.id==selected.id %}
-  <details open><summary>{{ r.name }} · {{ r.capacity }} 人 · {{ '启用' if r.active else '停用' }}</summary>
-    <form class="fields" method="post" action="{{ url_for('ops.save_room') }}">
-      {{ csrf() }}{{ hidden('id', r.id) }}{{ field('房型名称', 'name', r.name, required=true) }}
-      {{ field('床型','bed',r.bed) }}{{ field('最多入住', 'capacity', r.capacity, 'number', true, 1) }}
-      {{ field('房型说明', 'description', r.description) }}{{ check('启用', 'active', r.active) }}<button>更新房型</button>
-    </form>
-  </details>
-  {% endfor %}
-  <details><summary>新增房型</summary>
-    <form class="fields" method="post" action="{{ url_for('ops.save_room') }}">
-      {{ csrf() }}{{ field('房型名称', 'name', required=true) }}
-      {{ field('床型','bed') }}{{ field('最多入住', 'capacity', 2, 'number', true, 1) }}
-      {{ field('房型说明', 'description') }}{{ check('启用', 'active', true) }}<button>创建房型</button>
-    </form>
-  </details>
+{% endif %}
+<section class="panel" id="room-profile">
+  <header class="editor-heading">
+    <h2>{{ '新增房型' if creating else '房型资料' }}</h2>
+    {% if selected %}
+      <a class="button secondary-action" href="{{ url_for('ops.inventory', room_id=selected.id, start=period.start, end=period.end, new=none if creating else 1, _anchor='room-profile') }}">{{ '返回房型资料' if creating else '新增房型' }}</a>
+    {% endif %}
+  </header>
+  {% set r = none if creating else selected %}
+  <form class="stack" method="post" action="{{ url_for('ops.save_room', start=period.start, end=period.end) }}">
+    {{ csrf() }}{% if r %}{{ hidden('id', r.id) }}{% endif %}
+    <div class="profile-fields">
+      {{ field('房型名称', 'name', r.name, required=true) }}
+      {{ field('床型', 'bed', r.bed) }}
+      {{ field('最多入住（人）', 'capacity', r.capacity if r else 2, 'number', true, 1) }}
+    </div>
+    <label>房型说明<textarea name="description" rows="2">{{ r.description or '' }}</textarea></label>
+    <div class="editor-footer">
+      {{ check('启用房型', 'active', not r or r.active) }}
+      <button>{{ '创建房型' if creating else '更新房型' }}</button>
+    </div>
+  </form>
 </section>
+{% if not creating %}
 <h2>每日库存</h2>
 {% if supply %}
 <form class="panel daily-editor" method="post" action="{{ url_for('ops.save_days') }}">
@@ -40,15 +48,16 @@
 <div class="filters">{{ field('调整原因（新增停售必填）','reason') }}<button type="reset" class="quiet">撤销草稿</button><button>保存变更</button></div>
 </form>{% else %}<p class="empty">所选日期暂无供给记录。</p>{% endif %}
 <section class="panel"><h2>调整日期库存与价格</h2>
-  {% if rooms %}
-  <form class="fields" method="post">
+  <form class="fields inventory-range" method="post">
     {{ csrf() }}{{ room_select(rooms,selected.id) }}
     {{ dates(period.start, period.end, '开始日期（含）', '结束日期（不含）') }}
     {{ field('每天总房量', 'quantity', type='number', required=true, min=0) }}
     {{ field('每晚价格（元）', 'price', type='number', required=true, min=0, step='0.01') }}
-    {{ check('区间内停售', 'stopped') }}{{ field('调整原因（停售必填）', 'reason') }}
-    <button>保存整段房态</button>
+    {{ field('调整原因（停售必填）', 'reason') }}
+    <div class="editor-footer">
+      {{ check('区间内停售', 'stopped') }}<button>保存整段房态</button>
+    </div>
   </form>
-  {% else %}<p>请先创建房型。</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}
