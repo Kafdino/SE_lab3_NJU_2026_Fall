@@ -1,47 +1,48 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}房型查询{% endblock %} · 静潮</title>
-  <script defer src="{{ url_for('static', filename='forms.js') }}"></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}房型查询{% endblock %} · 酒店预订</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script defer src="{{ url_for('static', filename='forms.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='landscape.js') }}"></script>
 </head>
-<body>
-{% macro link(endpoint, text) %}
-  <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ text }}</a>
-{% endmacro %}
-<header>
-  <a class="brand" href="/">静潮<span>酒店预订</span></a>
-  <nav aria-label="主导航">
-    {{ link('public.search', '房型查询') }}
-    {% if g.user %}
-      {% if g.user.role == 'guest' %}{{ link('orders.index', '我的订单') }}{% endif %}
-      {% if g.user.role == 'staff' %}
-        {{ link('orders.index', '酒店订单') }}
-        {{ link('ops.inventory', '房型与库存') }}
-        {{ link('ops.statistics', '经营统计') }}
-      {% endif %}
-      {% if g.user.role == 'admin' %}
-        {{ link('manage.hotels', '酒店管理') }}
-        {{ link('manage.accounts', '账号管理') }}
-      {% endif %}
-      {% if g.user.role != 'guest' %}{{ link('ops.journal', '操作日志') }}{% endif %}
-    {% endif %}
-  </nav>
-  <div class="identity">
-    {% if g.user %}
-      <span>{{ g.user.username }} · {{ roles[g.user.role] }}</span>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <button class="quiet">退出</button>
-      </form>
-    {% else %}{{ link('auth.login', '登录') }}{% endif %}
+{% set role = g.user.role if g.user else 'guest' %}
+{% set staff = role == 'staff' %}
+{% set workspace = role in ('staff','admin') %}
+{% set menu = [('ops.inventory','房型与库存'),('orders.index','酒店订单'),('ops.closures','停售停业'),('ops.statistics','订单统计'),('ops.journal','操作日志')] if staff else
+              [('manage.accounts','账号管理'),('manage.hotels','酒店管理'),('ops.journal','操作日志')] if workspace else
+              [('public.search','房型查询'),('orders.index','我的订单')] %}
+{% set active = {'orders.detail':'orders.index','orders.reserve':'orders.index','orders.preview_edit':'orders.index',
+                 'orders.change':'orders.index','auth.login':'public.search'}.get(request.endpoint, request.endpoint) %}
+{% set endpoints = menu|map(attribute=0)|list %}
+{% macro identity() %}
+  {% if g.user %}
+  <div class="identity"><span>{{ g.user.display_name or g.user.username }} · {{ roles[role] }}</span>
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="quiet">退出</button></form>
   </div>
-</header>
-<main>
-  {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
-  {% block content %}{% endblock %}
-</main>
-</body>
-</html>
+  {% else %}<a href="{{ url_for('auth.login') }}">登录</a>{% endif %}
+{% endmacro %}
+{% macro navigation() %}
+  <nav class="nav" aria-label="主导航">
+    {% for endpoint, label in menu %}
+      <a href="{{ url_for('auth.login', destination='orders') if endpoint=='orders.index' and not g.user else url_for(endpoint) }}" {% if active==endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endmacro %}
+<body class="{{ 'workspace' if workspace else 'customer' }}" data-slot="{{ endpoints.index(active) if active in endpoints else 0 }}" data-role="{{ role }}" data-pages="{{ menu|length }}">
+  <div aria-hidden="true" class="landscape-field"><img class="landscape-panorama" alt="" src="{{ url_for('static',filename='landscape.png') }}"></div>
+  {% if workspace %}
+  <aside class="side"><a class="brand" href="{{ url_for(menu[0][0]) }}"><span class="mark">宿</span>酒店预订</a>
+    {{ navigation() }}
+    <div class="sidefoot">{{ identity() }}</div>
+  </aside>
+  <header class="top"><span>{{ '酒店运营' if staff else '平台管理' }}</span>{% if staff %}<b>{{ g.user.hotel }} · {{ g.user.city }}</b>{% endif %}<a href="{{ url_for('public.search') }}">房型查询</a></header>
+  {% else %}
+  <header class="customer-bar"><a class="brand" href="/">酒店预订</a>{{ navigation() }}{{ identity() }}</header>
+  {% endif %}
+  <main>
+    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body></html>

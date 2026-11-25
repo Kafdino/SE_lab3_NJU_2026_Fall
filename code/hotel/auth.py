@@ -16,8 +16,8 @@ HOME = {"guest": "public.search", "staff": "orders.index", "admin": "manage.hote
 
 def load_user():
     g.user = one(
-        """SELECT u.id, u.username, u.role, u.hotel_id
-           FROM users u JOIN sessions s ON u.id=s.user_id
+        """SELECT u.id, u.username, u.display_name, u.role, u.hotel_id, h.name AS hotel, h.city
+           FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN hotels h ON h.id=u.hotel_id
            WHERE s.token=? AND s.expires>? AND u.active=1""",
         (session.get("token"), int(time.time())),
     )
@@ -73,6 +73,8 @@ def login():
     selection = {key: request.args.get(key) for key in ("room_id", "start", "end", "guests")}
     if user["role"] == "guest" and all(selection.values()):
         return redirect(url_for("orders.reserve", **selection), 303)
+    if user["role"] == "guest" and request.args.get("destination") == "orders":
+        return redirect(url_for("orders.index"), 303)
     return redirect(url_for(HOME[user["role"]]), 303)
 
 

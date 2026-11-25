@@ -16,14 +16,17 @@
   <thead><tr><th>时间（UTC）</th><th>操作者</th><th>操作</th><th>对象</th><th>变更记录</th></tr></thead>
   <tbody>{% for a in items %}
     <tr><td>{{ a.time }}</td><td>{{ a.username }}</td><td>{{ a.action }}</td><td>{{ a.object_type }} #{{ a.object_id }}</td>
-      <td><details><summary>查看详情</summary>
-        <p>原因：{{ a.reason or '—' }}</p><p>之前</p><pre>{{ a.before_value }}</pre>
-        <p>之后</p><pre>{{ a.after_value }}</pre>
-      </details></td></tr>
+      <td><a href="{{ url_for('ops.journal',page=page,entry=a.id,**filters) }}">查看详情</a></td></tr>
   {% else %}<tr><td colspan="5">没有匹配的记录。</td></tr>{% endfor %}</tbody>
 </table></div>
 <p>第 {{ page }} 页
   {% if page > 1 %}<a href="{{ url_for('ops.journal', page=page-1, **filters) }}">上一页</a>{% endif %}
   {% if more %}<a href="{{ url_for('ops.journal', page=page+1, **filters) }}">下一页</a>{% endif %}
 </p>
+{% if selected %}<section class="panel"><h2>操作详情</h2>
+<p>{{ selected.time }} · {{ selected.username }} · {{ selected.action }} · {{ selected.object_type }} #{{ selected.object_id }}</p>
+<p>原因：{{ selected.reason or '—' }}</p>
+<table><thead><tr><th>变更字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>
+{% for key,before,after in changes %}<tr><td>{{ key }}</td><td><pre>{{ before if before is not none else '—' }}</pre></td><td><pre>{{ after if after is not none else '—' }}</pre></td></tr>{% endfor %}
+</tbody></table></section>{% endif %}
 {% endblock %}

@@ -4,44 +4,16 @@
 {% block content %}
 <h1>房型与库存</h1>
 <form class="filters panel">
+  {{ room_select(rooms, selected.id) }}
   {{ dates(period.start, period.end, '开始日期（含）', '结束日期（不含）') }}
   <button>查看每日房态</button>
 </form>
-<div class="table-wrap"><table>
-  <thead><tr><th>日期</th><th>房型</th><th>总量</th><th>占用</th><th>剩余</th><th>每晚价格</th><th>销售状态</th><th>操作</th></tr></thead>
-  <tbody>{% for s in supply %}
-    <tr><td>{{ s.day }}</td><td>{{ s.name }}</td><td>{{ s.quantity }}</td><td>{{ s.used }}</td>
-      <td>{{ s.quantity - s.used }}</td><td>¥{{ s.price|money }}</td><td>{{ '停售' if s.stopped else '正常' }}</td>
-      <td><details><summary>调整当日</summary>
-        <form class="stack" method="post">
-          {{ csrf() }}{{ hidden('room_id', s.room_id) }}{{ hidden('day', s.day) }}
-          {{ hidden('original', [s.quantity, s.used, s.price, s.stopped]|join('/')) }}
-          {{ field('总房量（至少 ' ~ s.used ~ ' 间）', 'quantity', s.quantity, 'number', true, s.used) }}
-          {{ field('每晚价格（元）', 'price', '%.2f'|format(s.price / 100), 'number', true, 0, '0.01') }}
-          {{ check('停售', 'stopped', s.stopped) }}{{ field('调整原因（停售必填）', 'reason') }}
-          <button>保存当日</button>
-        </form>
-      </details></td></tr>
-  {% else %}<tr><td colspan="8">所选日期暂无供给记录。</td></tr>{% endfor %}</tbody>
-</table></div>
-<section class="panel"><h2>调整日期库存与价格</h2>
-  {% if rooms %}
-  <form class="fields" method="post">
-    {{ csrf() }}{{ room_select(rooms) }}
-    {{ dates(period.start, period.end, '开始日期（含）', '结束日期（不含）') }}
-    {{ field('每天总房量', 'quantity', type='number', required=true, min=0) }}
-    {{ field('每晚价格（元）', 'price', type='number', required=true, min=0, step='0.01') }}
-    {{ check('区间内停售', 'stopped') }}{{ field('调整原因（停售必填）', 'reason') }}
-    <button>保存整段房态</button>
-  </form>
-  {% else %}<p>请先创建房型。</p>{% endif %}
-</section>
 <section class="panel"><h2>房型资料</h2>
-  {% for r in rooms %}
-  <details><summary>{{ r.name }} · {{ r.capacity }} 人 · {{ '启用' if r.active else '停用' }}</summary>
+  {% for r in rooms if selected and r.id==selected.id %}
+  <details open><summary>{{ r.name }} · {{ r.capacity }} 人 · {{ '启用' if r.active else '停用' }}</summary>
     <form class="fields" method="post" action="{{ url_for('ops.save_room') }}">
       {{ csrf() }}{{ hidden('id', r.id) }}{{ field('房型名称', 'name', r.name, required=true) }}
-      {{ field('最多入住', 'capacity', r.capacity, 'number', true, 1) }}
+      {{ field('床型','bed',r.bed) }}{{ field('最多入住', 'capacity', r.capacity, 'number', true, 1) }}
       {{ field('房型说明', 'description', r.description) }}{{ check('启用', 'active', r.active) }}<button>更新房型</button>
     </form>
   </details>
@@ -49,25 +21,34 @@
   <details><summary>新增房型</summary>
     <form class="fields" method="post" action="{{ url_for('ops.save_room') }}">
       {{ csrf() }}{{ field('房型名称', 'name', required=true) }}
-      {{ field('最多入住', 'capacity', 2, 'number', true, 1) }}
+      {{ field('床型','bed') }}{{ field('最多入住', 'capacity', 2, 'number', true, 1) }}
       {{ field('房型说明', 'description') }}{{ check('启用', 'active', true) }}<button>创建房型</button>
     </form>
   </details>
 </section>
-<section class="panel"><h2>酒店停业</h2>
-  <p><a href="{{ url_for('orders.index', affected=1) }}">查看并处理受影响订单 →</a></p>
-  {% for c in closures %}
-    <details><summary>{{ c.start }} 至 {{ c.end }}（不含） · {{ c.reason }}</summary>
-      <form class="fields" method="post" action="{{ url_for('ops.remove_closure', key=c.id) }}">
-        {{ csrf() }}{{ field('恢复原因', 'reason', required=true) }}<button>解除该区间</button>
-      </form>
-    </details>
-  {% endfor %}
-  <details><summary>设置停业区间</summary>
-    <form class="fields" method="post" action="{{ url_for('ops.add_closure') }}">
-      {{ csrf() }}{{ dates(period.start, period.end, '首个停业日', '恢复营业日') }}
-      {{ field('停业原因', 'reason', required=true) }}<button>保存停业区间</button>
-    </form>
-  </details>
+<h2>每日库存</h2>
+{% if supply %}
+<form class="panel daily-editor" method="post" action="{{ url_for('ops.save_days') }}">
+{{ csrf() }}{{ hidden('room_id',selected.id) }}{{ hidden('start',period.start) }}{{ hidden('end',period.end) }}
+<div class="table-wrap"><table><thead><tr><th>住宿日期</th><th>总房量</th><th>已占用</th><th>余量 · 已保存</th><th>每晚价格（元）</th><th>停售</th></tr></thead><tbody>
+{% for s in supply %}<tr>
+<td>{{ s.day }}{{ hidden('day',s.day) }}{{ hidden('original_'~s.day,[s.quantity,s.used,s.price,s.stopped]|join('/')) }}</td>
+<td><input aria-label="{{ s.day }} 总房量" type="number" required name="quantity_{{ s.day }}" min="{{ s.used }}" value="{{ s.quantity }}"></td>
+<td>{{ s.used }}</td><td>{{ s.quantity-s.used }}</td>
+<td><div class="stepper"><button type="button" data-step="-1" aria-label="降低每晚价格">−</button><input aria-label="{{ s.day }} 每晚价格" required name="price_{{ s.day }}" type="number" min="0" step=".01" value="{{ '%.2f'|format(s.price/100) }}"><button type="button" data-step="1" aria-label="提高每晚价格">+</button></div></td>
+<td>{{ check('停售','stop_'~s.day,s.stopped) }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="filters">{{ field('调整原因（新增停售必填）','reason') }}<button type="reset" class="quiet">撤销草稿</button><button>保存变更</button></div>
+</form>{% else %}<p class="empty">所选日期暂无供给记录。</p>{% endif %}
+<section class="panel"><h2>调整日期库存与价格</h2>
+  {% if rooms %}
+  <form class="fields" method="post">
+    {{ csrf() }}{{ room_select(rooms,selected.id) }}
+    {{ dates(period.start, period.end, '开始日期（含）', '结束日期（不含）') }}
+    {{ field('每天总房量', 'quantity', type='number', required=true, min=0) }}
+    {{ field('每晚价格（元）', 'price', type='number', required=true, min=0, step='0.01') }}
+    {{ check('区间内停售', 'stopped') }}{{ field('调整原因（停售必填）', 'reason') }}
+    <button>保存整段房态</button>
+  </form>
+  {% else %}<p>请先创建房型。</p>{% endif %}
 </section>
 {% endblock %}

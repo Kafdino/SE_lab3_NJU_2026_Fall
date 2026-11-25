@@ -15,7 +15,7 @@
     {{ hidden('room_id', room.id) }}{{ hidden('guests', guests) }}
     {{ hidden('start', period.start) }}{{ hidden('end', period.end) }}
     {{ hidden('request_key', request_key) }}{{ hidden('quote_token', quote_token(prices)) }}
-    <button>确认并提交订单</button>
+    <p>提交后订单将进入待确认状态。</p><a href="{{ url_for('public.search',start=period.start,end=period.end,guests=guests) }}">返回查询</a>　<button>确认并提交订单</button>
   </form>
 </section>
 {% endblock %}

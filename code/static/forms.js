@@ -19,3 +19,29 @@ window.addEventListener("pageshow", () => {
     button.removeAttribute("aria-busy");
   }
 });
+
+const editor = document.querySelector(".daily-editor");
+if (editor) {
+  const rows = [...editor.querySelectorAll("tbody tr")];
+  const save = editor.querySelector("button:not([type])");
+  function updateDraft() {
+    const dirty = rows.some(row => [...row.querySelectorAll('input:not([type=hidden])')].some(input =>
+      input.type === "checkbox" ? input.checked !== input.defaultChecked :
+      input.value === "" || Number(input.value) !== Number(input.defaultValue)));
+    editor.elements.reason.required = rows.some(row => {
+      const stop = row.querySelector('input[type=checkbox]');
+      return stop.checked && !stop.defaultChecked;
+    });
+    save.disabled = !dirty || !editor.matches(":valid");
+  }
+  editor.addEventListener("input", updateDraft);
+  editor.addEventListener("reset", () => requestAnimationFrame(updateDraft));
+  editor.addEventListener("click", event => {
+    const step = event.target.closest("[data-step]");
+    if (!step) return;
+    const input = step.parentElement.querySelector("input");
+    input.value = Math.max(0, Number(input.value) + Number(step.dataset.step)).toFixed(2);
+    updateDraft();
+  });
+  updateDraft();
+}

@@ -107,4 +107,18 @@ def search():
     data = {**default_dates(), "guests": "1", **request.args.to_dict()}
     period = Period.read(data)
     guests = integer(data["guests"], "人数")
-    return render_template("search.html", data=data, results=search_rooms(data, period, guests))
+    available = search_rooms({**data, "room": ""}, period, guests)
+    options = sorted({room["name"] for room, _, _ in available})
+    selected = data.get("room", "")
+    cleared = False
+    if data.get("room_match") == "exact":
+        # A previous selection may have sold out between two searches.
+        if selected and selected not in options:
+            selected = data["room"] = ""
+            cleared = True
+        results = [item for item in available if not selected or selected == item[0]["name"]]
+    else:
+        results = [item for item in available if selected in item[0]["name"]]
+    return render_template(
+        "search.html", data=data, options=options, results=results, cleared=cleared
+    )

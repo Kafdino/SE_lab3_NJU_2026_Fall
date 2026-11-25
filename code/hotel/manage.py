@@ -22,7 +22,9 @@ def by_id(table, raw):
 @bp.get("/hotels")
 @allow("admin")
 def hotels():
-    items = rows("SELECT * FROM hotels ORDER BY city,name")
+    items = rows(
+        "SELECT * FROM hotels WHERE instr(name,?) ORDER BY city,name", (request.args.get("q", ""),)
+    )
     selected = by_id("hotels", request.args["id"]) if request.args.get("id") else None
     return render_template("hotels.html", items=items, selected=selected)
 
@@ -65,7 +67,9 @@ def save_hotel():
 def accounts():
     items = rows(
         """SELECT u.id,u.username,u.display_name,u.role,u.active,h.name AS hotel FROM users u
-           LEFT JOIN hotels h ON h.id=u.hotel_id ORDER BY u.id"""
+           LEFT JOIN hotels h ON h.id=u.hotel_id
+           WHERE instr(u.username,?) OR instr(u.display_name,?) ORDER BY u.id""",
+        (request.args.get("q", ""), request.args.get("q", "")),
     )
     selected = by_id("users", request.args["id"]) if request.args.get("id") else None
     return render_template(

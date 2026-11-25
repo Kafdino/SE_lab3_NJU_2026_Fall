@@ -3,11 +3,12 @@
 {% block title %}账号管理{% endblock %}
 {% block content %}
 <h1>账号管理</h1>
+<form class="panel filters" method="get">{{ field('搜索账号或姓名','q',request.args.q) }}<button>查询</button><a href="{{ url_for('manage.accounts') }}">新增</a></form>
 <div class="split">
 <div class="table-wrap"><table>
   <thead><tr><th>账号</th><th>角色</th><th>归属酒店</th><th>状态</th></tr></thead>
   <tbody>{% for u in items %}
-    <tr><td><a href="{{ url_for('manage.accounts', id=u.id) }}">{{ u.username }}</a> {{ u.display_name }}</td>
+    <tr><td><a href="{{ url_for('manage.accounts', id=u.id,q=request.args.q) }}">{{ u.username }}</a> {{ u.display_name }}</td>
       <td>{{ roles[u.role] }}</td><td>{{ u.hotel or '—' }}</td><td>{{ '启用' if u.active else '停用' }}</td></tr>
   {% endfor %}</tbody>
 </table></div>

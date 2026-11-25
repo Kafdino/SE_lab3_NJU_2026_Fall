@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, hidden, field, dates, nightly, status, check, room_select %}
+{% block title %}修改订单{% endblock %}
+{% block content %}<h1>修改订单</h1><div class="split"><section class="panel"><h2>当前订单 #{{ order.id }}</h2>
+<p>{{ order.hotel }} · {{ order.room }} · {{ order.guests }} 人</p><p>{{ order.start }} 至 {{ order.end }}</p>
+<strong>原价 ¥{{ order.total|money }}</strong></section><section class="panel"><h2>修改住宿信息</h2>      <form class="stack" method="get" action="{{ url_for('orders.preview_edit', order_id=order.id) }}">
+        {{ hidden('version', order.version) }}
+        {{ room_select(rooms, order.room_id) }}
+        {{ dates(order.start, order.end) }}
+        {{ field('入住人数', 'guests', order.guests, 'number', true, 1) }}
+        <small>提交后按当前逐晚价格重新计价，订单回到待确认。</small>
+        <button>查看新报价与价差</button>
+      </form>
+<a href="{{ url_for('orders.detail',order_id=order.id) }}">返回订单</a></section></div>{% endblock %}

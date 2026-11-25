@@ -1,12 +1,6 @@
-{% extends 'base.html' %}
 {% from 'forms.html' import csrf, hidden, field, dates, nightly, status, check, room_select %}
-{% block title %}订单详情{% endblock %}
-{% block content %}
-<a href="{{ url_for('orders.index') }}">← 订单列表</a>
-<h1>订单 #{{ order.id }}</h1>
-<div class="split">
 <section class="panel">
-  {{ status(order.state) }}
+  <h2>订单 #{{ order.id }}</h2>{{ status(order.state) }}
   <h2>{{ order.hotel }} · {{ order.room }}</h2>
   <p>{{ order.start }} 至 {{ order.end }} · {{ order.guests }} 人 · 1 间</p>
   <p class="meta">顾客 {{ order.username }} · 版本 {{ order.version }}</p>
@@ -36,18 +30,4 @@
     {% endfor %}
     </section>
   {% endif %}
-  {% if editable %}
-    <section class="panel"><h2>修改预订</h2>
-      <form class="stack" method="get" action="{{ url_for('orders.preview_edit', order_id=order.id) }}">
-        {{ hidden('version', order.version) }}
-        {{ room_select(rooms, order.room_id) }}
-        {{ dates(order.start, order.end) }}
-        {{ field('入住人数', 'guests', order.guests, 'number', true, 1) }}
-        <small>提交后按当前逐晚价格重新计价，订单回到待确认。</small>
-        <button>查看新报价与价差</button>
-      </form>
-    </section>
-  {% endif %}
-</div>
-</div>
-{% endblock %}
+  {% if editable %}<a class="button" href="{{ url_for('orders.change',order_id=order.id) }}">修改订单</a>{% endif %}</div>

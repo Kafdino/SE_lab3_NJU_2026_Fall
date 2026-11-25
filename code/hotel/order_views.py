@@ -8,7 +8,7 @@ from . import booking
 from .auth import allow
 from .catalog import ROOMS, quote
 from .db import rows
-from .domain import STATES, Problem, today
+from .domain import STATES, Problem, iso_day, today
 
 bp = Blueprint("orders", __name__)
 
@@ -35,9 +35,7 @@ def create():
     return redirect(url_for("orders.detail", order_id=order_id), 303)
 
 
-@bp.get("/orders")
-@allow("guest", "staff")
-def index():
+def order_page(selected=None):
     guest = g.user["role"] == "guest"
     where = "o.guest_id=?" if guest else "r.hotel_id=?"
     params = [g.user["id"] if guest else g.user["hotel_id"]]
@@ -47,6 +45,15 @@ def index():
             raise Problem("未知订单状态。")
         where += " AND o.state=?"
         params.append(state)
+    if not guest:
+        query = request.args.get("q", "").strip().lstrip("#")
+        if query:
+            where += " AND (instr(u.username,?) OR instr(CAST(o.id AS TEXT),?))"
+            params.extend((query, query))
+        for key, op in (("start", ">="), ("end", "<=")):
+            if request.args.get(key):
+                where += f" AND o.start{op}?"
+                params.append(iso_day(request.args[key]).isoformat())
     orders = rows(booking.ORDER_VIEW + " WHERE " + where + " ORDER BY o.id DESC", params)
     if not guest and request.args.get("affected") == "1":
         orders = [
@@ -54,13 +61,29 @@ def index():
             for order in orders
             if order["state"] in {"pending", "confirmed", "in_house"} and booking.impacted(order)
         ]
-    return render_template("orders.html", orders=orders, guest=guest)
+    order = selected if selected is not None else next(iter(orders), None)
+    context = order_context(order) if order else {}
+    filters = {
+        key: request.args[key]
+        for key in ("q", "state", "start", "end", "affected")
+        if request.args.get(key)
+    }
+    return render_template("orders.html", orders=orders, guest=guest, filters=filters, **context)
+
+
+@bp.get("/orders")
+@allow("guest", "staff")
+def index():
+    return order_page()
 
 
 @bp.get("/orders/<int:order_id>")
 @allow("guest", "staff")
 def detail(order_id):
-    order = booking.permitted_order(order_id)
+    return order_page(booking.permitted_order(order_id))
+
+
+def order_context(order):
     affected = booking.impacted(order)
     guest = g.user["role"] == "guest"
     local_day = today(order["zone"]).isoformat()
@@ -76,17 +99,24 @@ def detail(order_id):
             continue
         actions.append(action)
     editable = guest and order["state"] in {"pending", "confirmed"} and local_day < order["start"]
-    rooms = rows(ROOMS + " WHERE r.active AND h.active ORDER BY h.name,r.name") if editable else []
-    return render_template(
-        "detail.html",
+    return dict(
         order=order,
-        nights=booking.order_nights(order_id),
+        nights=booking.order_nights(order["id"]),
         affected=affected,
         actions=actions,
         editable=editable,
-        rooms=rooms,
         labels=booking.ACTIONS,
     )
+
+
+@bp.get("/orders/<int:order_id>/change")
+@allow("guest")
+def change(order_id):
+    order = booking.permitted_order(order_id)
+    if not order_context(order)["editable"]:
+        raise Problem("此订单当前不能修改。", 409)
+    rooms = rows(ROOMS + " WHERE r.active AND h.active ORDER BY h.name,r.name")
+    return render_template("change.html", order=order, rooms=rooms)
 
 
 @bp.get("/orders/<int:order_id>/quote")

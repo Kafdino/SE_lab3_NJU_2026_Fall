@@ -27,6 +27,7 @@ def initialize(path):
         for table, column in (
             ("hotels", "address"),
             ("rooms", "description"),
+            ("rooms", "bed"),
             ("users", "display_name"),
         ):
             fields = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}

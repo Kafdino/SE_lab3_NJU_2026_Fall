@@ -1,10 +1,12 @@
 """Hotel staff inventory, closure, statistics and audit pages."""
 
+import json
 from datetime import timedelta
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from .auth import allow
+from .booking import ORDER_VIEW, impacted
 from .catalog import default_dates, get_room
 from .db import audit, one, rows
 from .domain import Period, Problem, cents, integer, iso_day, required
@@ -24,16 +26,79 @@ def staff_room(raw_id):
 def inventory():
     hotel = g.user["hotel_id"]
     rooms = rows("SELECT * FROM rooms WHERE hotel_id=? ORDER BY name", (hotel,))
-    period = Period.read({**default_dates(), **request.args.to_dict()})
+    defaults = default_dates()
+    defaults["end"] = (iso_day(defaults["start"]) + timedelta(days=3)).isoformat()
+    period = Period.read({**defaults, **request.args.to_dict()})
     supply = rows(
         """SELECT s.*,r.name FROM supply s JOIN rooms r ON r.id=s.room_id
            WHERE r.hotel_id=? AND s.day>=? AND s.day<? ORDER BY s.day,r.name""",
         (hotel, *period.bounds()),
     )
-    closures = rows("SELECT * FROM closures WHERE hotel_id=? ORDER BY start", (hotel,))
-    return render_template(
-        "inventory.html", rooms=rooms, supply=supply, closures=closures, period=period
+    selected = (
+        staff_room(request.args["room_id"])
+        if request.args.get("room_id")
+        else next(iter(rooms), None)
     )
+    return render_template(
+        "inventory.html",
+        rooms=rooms,
+        selected=selected,
+        supply=[row for row in supply if selected and row["room_id"] == selected["id"]],
+        period=period,
+    )
+
+
+@bp.get("/closures")
+@allow("staff")
+def closures():
+    hotel = g.user["hotel_id"]
+    rooms = rows("SELECT * FROM rooms WHERE hotel_id=? ORDER BY name", (hotel,))
+    intervals = rows("SELECT * FROM closures WHERE hotel_id=? ORDER BY start", (hotel,))
+    orders = rows(
+        ORDER_VIEW
+        + " WHERE r.hotel_id=? AND o.state IN ('pending','confirmed','in_house') ORDER BY o.id",
+        (hotel,),
+    )
+    return render_template(
+        "closures.html",
+        rooms=rooms,
+        closures=intervals,
+        period=Period.read(default_dates()),
+        orders=[o for o in orders if impacted(o)],
+    )
+
+
+@bp.post("/room-sales")
+@allow("staff")
+def room_sales():
+    room = staff_room(request.form.get("room_id"))
+    period = Period.read(request.form)
+    reason = required(request.form, "reason", "设置原因")
+    stopped = int(request.form.get("mode") == "stop")
+    if request.form.get("mode") not in {"stop", "resume"}:
+        raise Problem("请选择停售或恢复销售。")
+    old = rows(
+        "SELECT day,stopped FROM supply WHERE room_id=? AND day>=? AND day<? ORDER BY day",
+        (room["id"], *period.bounds()),
+    )
+    if len(old) != (period.end - period.start).days:
+        raise Problem("部分日期还没有房态，请先在库存页建立供给。", 409)
+    g.db.execute(
+        "UPDATE supply SET stopped=? WHERE room_id=? AND day>=? AND day<?",
+        (stopped, room["id"], *period.bounds()),
+    )
+    audit(
+        g.user["id"],
+        room["hotel_id"],
+        "房型停售" if stopped else "恢复销售",
+        "房型",
+        room["id"],
+        [dict(row) for row in old],
+        {"start": str(period.start), "end": str(period.end), "stopped": stopped},
+        reason,
+    )
+    flash("房型销售状态已更新。")
+    return redirect(url_for("ops.closures"), 303)
 
 
 @bp.post("/rooms")
@@ -48,7 +113,9 @@ def save_room():
     if data.get("id"):
         room = staff_room(data["id"])
         key = room["id"]
-        before = {field: room[field] for field in ("name", "capacity", "active", "description")}
+        before = {
+            field: room[field] for field in ("name", "capacity", "active", "description", "bed")
+        }
         g.db.execute(
             "UPDATE rooms SET name=?, capacity=?, active=? WHERE id=?",
             (name, capacity, active, key),
@@ -59,7 +126,8 @@ def save_room():
             (hotel, name, capacity, active),
         ).lastrowid
     description = data.get("description", "").strip()
-    g.db.execute("UPDATE rooms SET description=? WHERE id=?", (description, key))
+    bed = data.get("bed", "").strip()
+    g.db.execute("UPDATE rooms SET description=?,bed=? WHERE id=?", (description, bed, key))
     audit(
         g.user["id"],
         hotel,
@@ -67,11 +135,17 @@ def save_room():
         "房型",
         key,
         before,
-        {"name": name, "capacity": capacity, "active": active, "description": description},
+        {
+            "name": name,
+            "capacity": capacity,
+            "active": active,
+            "description": description,
+            "bed": bed,
+        },
         data.get("reason", ""),
     )
     flash("房型已保存。")
-    return redirect(url_for("ops.inventory"), 303)
+    return redirect(url_for("ops.inventory", room_id=key), 303)
 
 
 @bp.post("/inventory")
@@ -128,7 +202,71 @@ def save_supply():
         reason,
     )
     flash("已保存整段房态。")
-    return redirect(url_for("ops.inventory", start=period.start, end=period.end), 303)
+    return redirect(
+        url_for("ops.inventory", room_id=room["id"], start=period.start, end=period.end), 303
+    )
+
+
+@bp.post("/inventory/days")
+@allow("staff")
+def save_days():
+    data = request.form
+    room = staff_room(data.get("room_id"))
+    period = Period.read(data)
+    changed = 0
+    for day in dict.fromkeys(data.getlist("day")):
+        if not period.start <= iso_day(day) < period.end:
+            raise Problem("住宿日超出编辑区间。")
+        quantity = integer(data.get(f"quantity_{day}"), "总房量", 0)
+        price = cents(data.get(f"price_{day}"))
+        stopped = int(data.get(f"stop_{day}") == "1")
+        old = one(
+            "SELECT quantity,used,price,stopped FROM supply WHERE room_id=? AND day=?",
+            (room["id"], day),
+        )
+        if not old:
+            raise Problem(f"{day} 的房态已变更，请重新查询。", 409)
+        original = data.get(f"original_{day}", "").split("/")
+        if len(original) == 4 and [str(quantity), str(price), str(stopped)] == [
+            original[0],
+            original[2],
+            original[3],
+        ]:
+            continue
+        if original != [str(value) for value in old]:
+            raise Problem(f"{day} 的房态已变更，本次修改未保存，请重新查询。", 409)
+        if quantity < old["used"]:
+            raise Problem(f"{day} 已占用 {old['used']} 间，总量不能更低。", 409)
+        reason = (
+            required(data, "reason", "停售原因")
+            if stopped and not old["stopped"]
+            else data.get("reason", "")
+        )
+        g.db.execute(
+            "UPDATE supply SET quantity=?,price=?,stopped=? WHERE room_id=? AND day=?",
+            (quantity, price, stopped, room["id"], day),
+        )
+        audit(
+            g.user["id"],
+            room["hotel_id"],
+            "调整每日供给",
+            "房型",
+            room["id"],
+            {"day": day, **dict(old)},
+            {
+                "day": day,
+                "quantity": quantity,
+                "used": old["used"],
+                "price": price,
+                "stopped": stopped,
+            },
+            reason,
+        )
+        changed += 1
+    flash(f"已保存 {changed} 个住宿日的变更。" if changed else "房态没有变化。")
+    return redirect(
+        url_for("ops.inventory", room_id=room["id"], start=period.start, end=period.end), 303
+    )
 
 
 @bp.post("/closures")
@@ -151,7 +289,7 @@ def add_closure():
         reason=reason,
     )
     flash("停业区间已生效，请逐单联系受影响的顾客。")
-    return redirect(url_for("orders.index", affected=1), 303)
+    return redirect(url_for("ops.closures"), 303)
 
 
 @bp.post("/closures/<int:key>/remove")
@@ -165,7 +303,7 @@ def remove_closure(key):
     g.db.execute("DELETE FROM closures WHERE id=?", (key,))
     audit(g.user["id"], hotel, "解除停业", "停业区间", key, before=dict(old), reason=reason)
     flash("此停业区间已解除。")
-    return redirect(url_for("ops.inventory"), 303)
+    return redirect(url_for("ops.closures"), 303)
 
 
 @bp.get("/statistics")
@@ -186,7 +324,11 @@ def statistics():
         row["value"] for row in result if row["state"] in {"pending", "confirmed", "in_house"}
     )
     return render_template(
-        "statistics.html", result=result, count=count, revenue=revenue, data=data
+        "statistics.html",
+        result={row["state"]: row for row in result},
+        count=count,
+        revenue=revenue,
+        data=data,
     )
 
 
@@ -219,6 +361,29 @@ def journal():
     )
     filters = data.to_dict()
     filters.pop("page", None)
+    shown = items[:50]
+    filters.pop("entry", None)
+    selected = next(iter(shown), None)
+    if data.get("entry"):
+        key = integer(data["entry"], "日志编号")
+        selected = next((item for item in shown if item["id"] == key), None)
+    changes = []
+    if selected:
+        before = json.loads(selected["before_value"])
+        after = json.loads(selected["after_value"])
+        if isinstance(before, (dict, type(None))) and isinstance(after, (dict, type(None))):
+            before, after = before or {}, after or {}
+            changes = [
+                (k, before.get(k), after.get(k)) for k in sorted(before.keys() | after.keys())
+            ]
+        else:
+            changes = [("记录", before, after)]
     return render_template(
-        "audit.html", items=items[:50], more=len(items) > 50, page=page, filters=filters
+        "audit.html",
+        items=shown,
+        more=len(items) > 50,
+        page=page,
+        filters=filters,
+        selected=selected,
+        changes=changes,
     )

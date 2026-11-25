@@ -1,43 +1,36 @@
 {% extends 'base.html' %}
-{% from 'forms.html' import field, dates, nightly %}
+{% from 'forms.html' import field, dates %}
 {% block content %}
-<section class="hero">
-  <h1>房型查询</h1>
-  <p>按入住日期查看可订房型与逐晚价格</p>
-</section>
-<form class="panel" method="get">
+<h1>房型查询</h1>
+<form class="panel search-form" method="get">
+  <input type="hidden" name="room_match" value="exact">
   <div class="fields">
-    {{ field('城市', 'city', data.city) }}
-    {{ field('酒店名称', 'hotel', data.hotel) }}
-    {{ dates(data.start, data.end) }}
+    {{ field('城市', 'city', data.city) }}{{ field('酒店', 'hotel', data.hotel) }}
+    {{ dates(data.start, data.end, '入住日期', '离店日期') }}
     {{ field('入住人数', 'guests', data.guests, 'number', true, 1) }}
+    <label>房型<select name="room"><option value="">全部房型</option>
+      {% for name in options %}<option {% if name == data.room %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
   </div>
-  <div class="fields secondary">
-    {{ field('房型名称', 'room', data.room) }}
+  <div class="filters secondary">
     {{ field('每晚最低价（元）', 'minimum', data.minimum, 'number', false, 0, '0.01') }}
     {{ field('每晚最高价（元）', 'maximum', data.maximum, 'number', false, 0, '0.01') }}
     <button>查询房型</button>
   </div>
 </form>
-<div class="section-title"><h2>可订房型</h2><span>{{ results|length }} 个结果</span></div>
-<div class="cards">
-{% for room, prices, total in results %}
-  <article class="card">
-    <span class="meta">{{ room.city }} · {{ room.hotel }}</span>
-    <h3>{{ room.name }}</h3>
-    {% if room.description %}<p>{{ room.description }}</p>{% endif %}
-    <p>可住 {{ room.capacity }} 人 · {{ prices|length }} 晚 · 1 间</p>
-    <details><summary>逐晚房价</summary>{{ nightly(prices) }}</details>
-    <div class="card-foot">
-      <div><small>住宿总价</small><strong>¥{{ total|money }}</strong></div>
-      {% if not g.user %}<a class="button" href="{{ url_for('auth.login', room_id=room.id, start=data.start, end=data.end, guests=data.guests) }}">登录预订</a>
-      {% elif g.user.role == 'guest' %}
-        <a class="button" href="{{ url_for('orders.reserve', room_id=room.id, start=data.start, end=data.end, guests=data.guests) }}">预订</a>
-      {% endif %}
-    </div>
-  </article>
-{% else %}
-  <p class="empty">所选日期没有符合条件的房型，可更改日期或放宽筛选条件。</p>
-{% endfor %}
+<section id="availability">
+{% if cleared %}<p class="notice" role="status">此前所选房型在当前条件下已不可订，以下列出其他可订房型。</p>{% endif %}
+<div class="section-title"><div><h2>可订房型</h2>
+  <span>{{ data.city or '全部城市' }} · {{ data.start }} 至 {{ data.end }} · {{ data.guests }} 位入住 · 预订 1 间</span></div>
+  <span>{{ results|length }} 个结果</span>
 </div>
+<div class="table-wrap"><table><thead><tr><th>酒店与房型</th><th>每晚价格</th><th>住宿合计</th><th>预订</th></tr></thead>
+<tbody>{% for room, prices, total in results %}
+  <tr data-room-id="{{ room.id }}"><td><b>{{ room.hotel }} · {{ room.name }}</b><small>{{ room.city }} · 可住 {{ room.capacity }} 人{% if room.description %} · {{ room.description }}{% endif %}</small></td>
+    <td>{% for day, price in prices.items() %}<span class="night-price">{{ day[5:] }} ¥{{ price|money }}</span>{% endfor %}</td>
+    <td>¥{{ total|money }}</td>
+    <td>{% if not g.user or g.user.role=='guest' %}<a href="{{ url_for('orders.reserve' if g.user else 'auth.login',room_id=room.id,start=data.start,end=data.end,guests=data.guests) }}">{{ '预订' if g.user else '登录后预订' }}</a>{% else %}—{% endif %}</td>
+  </tr>
+{% else %}<tr><td colspan="4">所选条件下没有可订房型，请调整日期或筛选条件。</td></tr>{% endfor %}</tbody>
+</table></div></section>
 {% endblock %}

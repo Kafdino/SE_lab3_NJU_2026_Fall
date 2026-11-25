@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% from 'forms.html' import csrf, field, hidden, dates, room_select, check %}
+{% block title %}停售停业{% endblock %}
+{% block content %}
+<h1>停售停业</h1>
+<div class="split"><section class="panel"><h2>房型停售与恢复</h2>
+<form class="stack" method="post" action="{{ url_for('ops.room_sales') }}">
+{{ csrf() }}{{ room_select(rooms) }}{{ dates(period.start,period.end,'开始日期（含）','结束日期（不含）') }}
+<label>操作<select name="mode"><option value="stop">停售</option><option value="resume">恢复销售</option></select></label>
+{{ field('设置原因','reason',required=true) }}<button>保存房型设置</button></form></section>
+<section class="panel"><h2>酒店停业区间</h2>
+
+  {% for c in closures %}
+    <details><summary>{{ c.start }} 至 {{ c.end }}（不含） · {{ c.reason }}</summary>
+      <form class="fields" method="post" action="{{ url_for('ops.remove_closure', key=c.id) }}">
+        {{ csrf() }}{{ field('恢复原因', 'reason', required=true) }}<button>解除该区间</button>
+      </form>
+    </details>
+  {% endfor %}
+  <details><summary>设置停业区间</summary>
+    <form class="fields" method="post" action="{{ url_for('ops.add_closure') }}">
+      {{ csrf() }}{{ dates(period.start, period.end, '首个停业日', '恢复营业日') }}
+      {{ field('停业原因', 'reason', required=true) }}<button>保存停业区间</button>
+    </form>
+  </details>
+</section>
+</div><section class="panel"><h2>受影响订单</h2>
+<table><thead><tr><th>订单 / 顾客</th><th>入住 → 离店</th><th>状态</th><th>处置</th></tr></thead><tbody>
+{% for o in orders %}<tr><td>#{{ o.id }} · {{ o.username }}</td><td>{{ o.start }} → {{ o.end }}</td><td>{{ states[o.state] }}</td>
+<td><a href="{{ url_for('orders.detail',order_id=o.id,affected=1) }}">{{ '安置后退房' if o.state=='in_house' else '联系后取消' }}</a></td></tr>
+{% else %}<tr><td colspan="4">没有受影响的有效订单。</td></tr>{% endfor %}</tbody></table></section>{% endblock %}

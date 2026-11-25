@@ -3,12 +3,13 @@
 {% block title %}酒店管理{% endblock %}
 {% block content %}
 <h1>酒店管理</h1>
+<form class="panel filters" method="get">{{ field('搜索酒店名称','q',request.args.q) }}<button>查询</button><a href="{{ url_for('manage.hotels') }}">新增</a></form>
 <div class="split">
 <div class="table-wrap"><table>
-  <thead><tr><th>酒店</th><th>城市</th><th>时区</th><th>营业状态</th></tr></thead>
+  <thead><tr><th>酒店</th><th>城市</th><th>地址</th><th>时区</th><th>营业状态</th></tr></thead>
   <tbody>{% for h in items %}
-    <tr><td><a href="{{ url_for('manage.hotels', id=h.id) }}">{{ h.name }}</a></td>
-      <td>{{ h.city }}</td><td>{{ h.zone }}</td><td>{{ '营业' if h.active else '停业' }}</td></tr>
+    <tr><td><a href="{{ url_for('manage.hotels', id=h.id,q=request.args.q) }}">{{ h.name }}</a></td>
+      <td>{{ h.city }}</td><td>{{ h.address or "—" }}</td><td>{{ h.zone }}</td><td>{{ '营业' if h.active else '停业' }}</td></tr>
   {% endfor %}</tbody>
 </table></div>
 <section class="panel"><h2>{{ '修改酒店' if selected else '新增酒店' }}</h2>
