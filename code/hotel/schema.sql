@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS hotels (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     city TEXT NOT NULL,
-    zone TEXT NOT NULL,
+    zone TEXT NOT NULL,     -- 时区
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
     UNIQUE (city, name)
 );
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('guest', 'staff', 'admin')),
     hotel_id INTEGER REFERENCES hotels,
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-    CHECK ((role = 'staff') = (hotel_id IS NOT NULL))
+    CHECK ((role = 'staff') = (hotel_id IS NOT NULL))   -- staff必须有酒店
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

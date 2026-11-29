@@ -1,4 +1,4 @@
-"""Room search and booking quotes share the same nightly availability rules."""
+"""Room search and booking quotes share the same nightly availability rules.查房和报价"""
 
 import json
 from collections import defaultdict

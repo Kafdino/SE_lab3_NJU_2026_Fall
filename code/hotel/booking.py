@@ -14,7 +14,7 @@ ORDER_VIEW = """
     FROM orders o JOIN rooms r ON r.id=o.room_id
     JOIN hotels h ON h.id=r.hotel_id JOIN users u ON u.id=o.guest_id
 """
-TRANSITIONS = {
+TRANSITIONS = {     #状态机表
     "confirm": ({"pending"}, "confirmed"),
     "reject": ({"pending"}, "rejected"),
     "checkin": ({"confirmed"}, "in_house"),
@@ -47,6 +47,9 @@ def permitted_order(order_id):
 
 
 def check_version(order, data):
+    """
+    乐观锁
+    """
     if integer(data.get("version"), "订单版本") != order["version"]:
         raise Problem("订单已变更，请刷新后重试。", 409)
 
@@ -112,11 +115,23 @@ def quote_token(prices):
 
 
 def verify_quote(data, prices):
+    """
+    保证用户报价页和实际支付价格一样
+    """
     if "quote_token" in data and data["quote_token"] != quote_token(prices):
         raise Problem("逐晚价格已变动，请重新核对报价后提交。", 409)
 
 
 def create(data):
+    """
+    下单
+    1 解析选择；要求必须有 request_key。
+    2 幂等：同一顾客同一 request_key 已有订单时，如果payload相同就直接返回原订单号，不同则报 409。这样双击提交、网络重试不会产生两张订单。
+    3 unique_booking 检查重复。
+    4 quote 重新核价核库存。
+    5 verify_quote 核对顾客确认过的价格。
+    6 插入订单（状态 pending，总价是逐晚之和），写 nights，change_stock(+1) 占库存，写审计。
+    """
     room, period, guests = selection(data)
     key = required(data, "request_key", "请求编号")
     payload = json.dumps([room["id"], *period.bounds(), guests])
@@ -160,6 +175,9 @@ def edit_quote(order, data):
 
 
 def edit(order, data):
+    """
+    改单
+    """
     room, period, guests, prices = edit_quote(order, data)
     verify_quote(data, prices)
     before = snapshot(order["id"])
@@ -196,6 +214,9 @@ def impacted(order):
 
 
 def transition(order, action, data):
+    """
+    整个状态机的执行者，进行角色检查，版本检查...
+    """
     role = g.user["role"]
     if action not in TRANSITIONS or (role == "guest") != (action == "cancel"):
         raise Problem("当前角色无权执行此操作。", 403)

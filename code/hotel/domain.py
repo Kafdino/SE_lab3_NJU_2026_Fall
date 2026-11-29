@@ -1,5 +1,5 @@
 """Shared input types, business errors and presentation labels."""
-
+#输入校验、时间和金额
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -35,6 +35,9 @@ def required(data, key, label):
 
 
 def integer(value, label, minimum=1):
+    """
+    转整数，并限制范围到 2147483647，防止超大数导致数据库问题。
+    """
     try:
         number = int(value)
     except (ValueError, TypeError):

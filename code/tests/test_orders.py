@@ -1,4 +1,4 @@
-"""Race, retry and rollback checks through real application endpoints."""
+"""Race, retry and rollback checks through real application endpoints.重复请求与幂等、两个线程同时抢最后一间房"""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta

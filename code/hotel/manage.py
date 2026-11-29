@@ -11,6 +11,9 @@ bp = Blueprint("manage", __name__)
 
 
 def by_id(table, raw):
+    """
+    按 id 取记录，找不到抛 404。表名用 f-string 拼接，但只由本文件两个内部调用传入，不接受用户输入，以保证安全
+    """
     key = integer(raw, "编号")
     # The table name is supplied only by the two management views.
     record = one(f"SELECT * FROM {table} WHERE id=?", (key,))
@@ -65,6 +68,14 @@ def save_hotel():
 @bp.get("/accounts")
 @allow("admin")
 def accounts():
+    """
+    规则：
+    角色必须合法；
+    员工必须选酒店，其他角色的酒店强制为 None；
+    新账号必须设密码；
+    管理员不能停用自己，也不能取消自己的管理员身份（防止把自己锁在系统外）；
+    改了密码、角色、酒店或启用状态，就删除该账号所有会话，对方立即下线。
+    """
     items = rows(
         """SELECT u.id,u.username,u.display_name,u.role,u.active,h.name AS hotel FROM users u
            LEFT JOIN hotels h ON h.id=u.hotel_id

@@ -21,7 +21,7 @@ def main():
     app = create_app(args.db)
     if seed_demo(app.config["DATABASE"]):
         print("已初始化本地演示账号与未来 90 天房态。", flush=True)
-    with make_server("127.0.0.1", args.port, app, threaded=True) as server:
+    with make_server("127.0.0.1", args.port, app, threaded=True) as server:     #允许并发请求。后续SQLite写锁的设计需要
         url = f"http://127.0.0.1:{server.server_port}"
         print(f"{url}  (Ctrl+C 退出)", flush=True)
         if args.desktop:

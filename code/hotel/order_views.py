@@ -16,6 +16,9 @@ bp = Blueprint("orders", __name__)
 @bp.get("/reserve")
 @allow("guest")
 def reserve():
+    """
+    GET，预订确认页。重新核价，并生成一次性的 request_key
+    """
     room, period, guests = booking.selection(request.args)
     prices = quote(room, period, guests)
     return render_template(
@@ -31,6 +34,9 @@ def reserve():
 @bp.post("/orders")
 @allow("guest")
 def create():
+    """
+    POST，调 booking.create，成功后 303 跳到订单详情。
+    """
     order_id = booking.create(request.form)
     return redirect(url_for("orders.detail", order_id=order_id), 303)
 
@@ -112,6 +118,9 @@ def order_context(order):
 @bp.get("/orders/<int:order_id>/change")
 @allow("guest")
 def change(order_id):
+    """
+    GET，改单表单页，选新房型、日期、人数
+    """
     order = booking.permitted_order(order_id)
     if not order_context(order)["editable"]:
         raise Problem("此订单当前不能修改。", 409)
@@ -122,6 +131,9 @@ def change(order_id):
 @bp.get("/orders/<int:order_id>/quote")
 @allow("guest")
 def preview_edit(order_id):
+    """
+    GET，新旧报价对比和价差页
+    """
     order = booking.permitted_order(order_id)
     room, period, guests, prices = booking.edit_quote(order, request.args)
     return render_template(
@@ -139,6 +151,9 @@ def preview_edit(order_id):
 @bp.post("/orders/<int:order_id>/edit")
 @allow("guest")
 def edit(order_id):
+    """
+    POST，提交改单
+    """
     booking.edit(booking.permitted_order(order_id), request.form)
     return redirect(url_for("orders.detail", order_id=order_id), 303)
 

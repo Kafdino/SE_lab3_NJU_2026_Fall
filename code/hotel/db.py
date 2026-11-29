@@ -44,6 +44,11 @@ def initialize(path):
 
 
 def open_request():
+    """
+    POST 用 BEGIN IMMEDIATE，请求一开始就拿到 SQLite 写锁，所有写请求排队，因此"读库存 → 判断 → 扣库存"之间不会被别人插进来；
+    GET 用普通 BEGIN，只读
+    防超卖的主要机制。
+    """
     g.db = connect(current_app.config["DATABASE"])
     # All writers reserve the same SQLite write lock before reading stock.
     g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")

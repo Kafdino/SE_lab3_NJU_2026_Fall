@@ -21,7 +21,7 @@ DEMO_USERS = [
 
 
 def seed_demo(path):
-    """A second invocation leaves all existing users and reservations intact."""
+    """A second invocation leaves all existing users and reservations intact.重复启动不覆盖数据"""
     db = connect(path)
     try:
         db.execute("BEGIN IMMEDIATE")

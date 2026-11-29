@@ -1,5 +1,4 @@
-"""Application factory for the local hotel booking system."""
-
+"""Flask 应用工厂：把"创建应用"做成函数，测试时每次都能造出一个独立的应用"""
 import sqlite3
 from pathlib import Path
 
@@ -21,7 +20,7 @@ def create_app(database=None, **config):
     path = str(database or ROOT / "instance" / "hotel.db")
     app.config.update(
         DATABASE=path,
-        SECRET_KEY=db.initialize(path),
+        SECRET_KEY=db.initialize(path),     #initialize 建好表，并返回存在数据库 settings 表里的随机密钥
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -29,7 +28,7 @@ def create_app(database=None, **config):
     for blueprint in (auth.bp, catalog.bp, order_views.bp, operations.bp, manage.bp):
         app.register_blueprint(blueprint)
 
-    @app.before_request
+    @app.before_request     #对非静态请求，先 db.open_request() 开事务，再 auth.load_user() 识别用户并做 CSRF 校验
     def prepare():
         if request.endpoint != "static":
             db.open_request()

@@ -159,6 +159,10 @@ def save_room():
 @bp.post("/inventory")
 @allow("staff")
 def save_supply():
+    """
+    按区间或单日设置每日库存和价格
+    两个保护：新总房量不能小于已占用量；单日编辑时带着 original（数量/占用/价格/停售拼成的字符串）做乐观并发检查
+    """
     data = request.form
     room = staff_room(data.get("room_id"))
     single_day = data.get("day")
@@ -218,6 +222,10 @@ def save_supply():
 @bp.post("/inventory/days")
 @allow("staff")
 def save_days():
+    """
+    库存页"逐日表格"的批量保存
+    任何一行出错会抛 Problem，整次请求回滚
+    """
     data = request.form
     room = staff_room(data.get("room_id"))
     period = Period.read(data)
