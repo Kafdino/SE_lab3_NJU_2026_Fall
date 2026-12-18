@@ -1,0 +1,26 @@
+name: Hotel CI
+run-name: Hotel CI · ${{ github.event_name }} · ${{ github.ref_name }}
+
+# 任一分支有 push 就运行
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # 取出本次推送的代码
+      - uses: actions/checkout@v4
+      # 设置与本地相同的 Python 小版本
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # 安装项目和测试依赖
+      - name: Install dependencies
+        run: python -m pip install -r code/requirements.txt pytest==7.4.4
+      # 从 code 目录收集并执行全部测试
+      - name: Run pytest
+        working-directory: code
+        run: python -m pytest -q
