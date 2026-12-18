@@ -53,10 +53,11 @@ def cents(value):
         price = Decimal(value)
         if not price.is_finite() or not 0 <= price <= 99_999_999:
             raise ValueError
-        scaled = price * 100
-        if scaled != scaled.to_integral_value():
+        # Multiplication can round away a fractional cent. Compare with the original.
+        scaled = int(price * 100)
+        if Decimal(scaled) / 100 != price:
             raise ValueError
-        return int(scaled)
+        return scaled
     except (ValueError, InvalidOperation, TypeError):
         raise Problem("请输入非负金额，最多两位小数。") from None
 

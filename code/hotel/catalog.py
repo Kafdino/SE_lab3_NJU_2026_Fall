@@ -97,8 +97,8 @@ def search_rooms(data, period, guests):
     return results
 
 
-def default_dates():
-    start = today("Asia/Shanghai")
+def default_dates(zone="Asia/Shanghai"):
+    start = today(zone)
     return {"start": start.isoformat(), "end": (start + timedelta(days=1)).isoformat()}
 
 

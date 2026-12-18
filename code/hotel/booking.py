@@ -35,6 +35,7 @@ ACTIONS = {
 
 
 def permitted_order(order_id):
+    order_id = integer(order_id, "订单编号")
     order = one(ORDER_VIEW + " WHERE o.id=?", (order_id,))
     if not order:
         raise Problem("找不到该订单。", 404)

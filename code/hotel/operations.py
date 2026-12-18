@@ -26,7 +26,7 @@ def staff_room(raw_id):
 def inventory():
     hotel = g.user["hotel_id"]
     rooms = rows("SELECT * FROM rooms WHERE hotel_id=? ORDER BY name", (hotel,))
-    defaults = default_dates()
+    defaults = default_dates(g.user["zone"])
     defaults["end"] = (iso_day(defaults["start"]) + timedelta(days=3)).isoformat()
     period = Period.read({**defaults, **request.args.to_dict()})
     supply = rows(
@@ -63,7 +63,7 @@ def closures():
         "closures.html",
         rooms=rooms,
         closures=intervals,
-        period=Period.read(default_dates()),
+        period=Period.read(default_dates(g.user["zone"])),
         orders=[o for o in orders if impacted(o)],
     )
 
@@ -311,6 +311,7 @@ def add_closure():
 @bp.post("/closures/<int:key>/remove")
 @allow("staff")
 def remove_closure(key):
+    key = integer(key, "停业记录编号")
     hotel = g.user["hotel_id"]
     old = one("SELECT * FROM closures WHERE id=? AND hotel_id=?", (key, hotel))
     if not old:
@@ -325,7 +326,7 @@ def remove_closure(key):
 @bp.get("/statistics")
 @allow("staff")
 def statistics():
-    data = {**default_dates(), **request.args.to_dict()}
+    data = {**default_dates(g.user["zone"]), **request.args.to_dict()}
     start, end = iso_day(data["start"]), iso_day(data["end"])
     if end < start:
         raise Problem("结束日期不能早于开始日期。")

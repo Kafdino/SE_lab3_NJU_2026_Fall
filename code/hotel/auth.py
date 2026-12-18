@@ -19,7 +19,7 @@ def load_user():
     用 cookie 里的 token 去 sessions 表联表查用户，要求未过期且账号 active=1，结果放进 g.user
     """
     g.user = one(
-        """SELECT u.id, u.username, u.display_name, u.role, u.hotel_id, h.name AS hotel, h.city
+        """SELECT u.id, u.username, u.display_name, u.role, u.hotel_id, h.name AS hotel, h.city, h.zone
            FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN hotels h ON h.id=u.hotel_id
            WHERE s.token=? AND s.expires>? AND u.active=1""",
         (session.get("token"), int(time.time())),
